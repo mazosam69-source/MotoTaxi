@@ -244,7 +244,7 @@ function createNeighborhood() {
     for(let iz=0;iz<carreraZ.length-1;iz++) {
       const cx=(calleX[ix]+calleX[ix+1])/2;
       const cz=(carreraZ[iz]+carreraZ[iz+1])/2;
-      const parkBlock=(ix===1&&iz===2)||(ix===1&&iz===3)||(ix===2&&iz===3);
+      const parkBlock=(Math.abs(cx+1)<17&&Math.abs(cz+24)<16)||(Math.abs(cx-37)<17&&Math.abs(cz-8)<17);
       if(parkBlock) continue;
 
       // Dos o tres casas por manzana; no se llena cada lote para conservar patios y vegetación.
