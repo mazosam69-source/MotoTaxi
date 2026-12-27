@@ -1,88 +1,76 @@
 # MotoTaxi Puerto Boyacá 🏍️
 
-Prototipo de videojuego web 3D de conducción ambientado en Puerto Boyacá.
+Videojuego web 3D de mototaxi ambientado en el barrio Guayacanes de Puerto Boyacá.
 
-## Versión 0.3 — Guayacanes y conducción revisada
+## Versión 0.4 — Misiones, pasajeros, cobros y tráfico
 
-### Conducción
+### Conducción y pantalla
+- Física arcade con aceleración y frenado progresivos.
 - Velocidad máxima configurable en `PHYSICS.maxSpeed` (14 m/s = 50,4 km/h).
-- Aceleración, frenado y resistencia progresivos.
-- Giro calculado con un modelo de bicicleta: la moto cambia su rumbo según velocidad, distancia entre ejes y ángulo de dirección.
-- Inclinación visual de la moto en las curvas.
-- Giro visual de las ruedas.
-- Cámara calculada desde el rumbo del vehículo, con seguimiento amortiguado y punto de mirada adelantado.
-- Controles de teclado y táctiles.
+- Dirección basada en el rumbo y la distancia entre ejes de la moto.
+- Cámara de seguimiento que ajusta el campo de visión al formato vertical u horizontal.
+- Controles táctiles y teclado.
 
-### Barrio Guayacanes
-- Malla vial orientada según las referencias: carreras en sentido horizontal y calles en sentido vertical.
-- Tramos identificados en el video: Carrera 5, Carrera 4, Carrera 2A, Calle 32 y Calle 31.
-- Calle 32 y Carrera 2A representadas pavimentadas tomando como referencia las vistas de marzo de 2024.
-- Vías secundarias representadas con acabado afirmado/tierra cuando el video muestra registros antiguos.
-- Manzanas residenciales, fachadas, árboles y dos zonas verdes: Parque Guayacanes y Parque de los Enamorados.
+### Etapa 2 — Mundo y tráfico
+- Calles y manzanas aproximadas del barrio Guayacanes.
+- Parques Guayacanes y de los Enamorados.
+- Vehículos estacionados en los bordes de las vías.
+- Cuatro vehículos con movimiento continuo por calles del barrio.
+- Semáforos visuales con ciclo rojo, amarillo y verde.
 
-## Análisis del video de referencia
+### Etapa 3 — Pasajeros y misiones
+- Botón **MOTO, MOTO** para recibir una solicitud.
+- Pasajero visible con marcador de recogida.
+- Destino marcado después de recogerlo.
+- Tarifas aleatorias de $3.000, $4.000 o $5.000 COP.
+- Una carrera activa a la vez.
 
-El video compartido dura aproximadamente 2 minutos y 34 segundos. Se revisaron fotogramas a lo largo del recorrido.
+### Etapa 4 — Cobros
+- El pasajero puede pagar la tarifa completa.
+- Puede regatear y pagar $1.000 menos.
+- Puede negarse a pagar y salir corriendo.
+- Si el conductor lo alcanza, recupera el valor de la carrera.
+- El HUD lleva el acumulado de ganancias de la sesión.
 
-- El inicio muestra la Carrera 5 y el acceso hacia Calle 32.
-- El recorrido incluye tramos de Calle 32 y Carrera 4.
-- Las vistas con fecha de marzo de 2024 muestran una vía pavimentada, andenes, arborización y viviendas de dos niveles en Carrera 2A.
-- También se observa el parque con juegos infantiles, mobiliario, senderos y árboles.
-- Al final aparecen vistas históricas de octubre de 2013 y febrero de 2014 en Calle 31 y Carrera 4. Se conservan como referencia histórica, pero no se toman como el estado visual prioritario del mapa.
+> Los resultados de pago son aleatorios para la prueba del prototipo. Todavía no hay persistencia entre sesiones, colisiones físicas con tráfico ni reglas reales de semáforos para los vehículos.
 
-La reconstrucción actual es una interpretación jugable de esa trama, no una restitución catastral exacta. Las distancias y posiciones de manzanas son aproximadas y deberán calibrarse con capturas satelitales y vistas adicionales.
+## Referencia del barrio
 
-## Referencias cartográficas y municipales
+El trazado actual es una aproximación jugable basada en las capturas y el video aportados, con Carrera 2, Carrera 2A, Carrera 3, Carrera 3A, Carrera 4, Carrera 4A, Carrera 5, Calle 31, Calle 32 y Calle 33. No es una restitución catastral exacta.
 
-- Barrio Guayacanes en OpenStreetMap/Mapcarta: https://mapcarta.com/es/N14388047764
-- Carrera 2A y calles conectadas (Calle 31 y Calle 32): https://callejero-colombia.openalfa.com/calles/carrera-2a-puerto-boyaca-boyaca
-- Plan de Desarrollo Municipal: tabla de vías sin pavimentar, con tramos de Carrera 1, Carrera 2, Carrera 2A, Calle 31 y Calle 32 asociados a Guayacanes: https://www.puertoboyaca-boyaca.gov.co/Ciudadanos/Proyectosnormatividad/ProyectoPDMPTOBOYPRIM2020-2023.pdf
-- El PBOT/diagnóstico histórico describe el sector y su infraestructura vial: https://www.puertoboyaca-boyaca.gov.co/Ciudadanos/Proyectosnormatividad/PBOT%202.%20DIAGNOSTICO.pdf
+## Ejecutar localmente
 
-## Cómo ejecutar
+1. Cloná el repositorio.
+2. Abrí la carpeta en Visual Studio Code.
+3. Iniciá Live Server desde `index.html`.
+4. Abrí la URL local en el navegador.
 
-El proyecto usa módulos JavaScript y un import map para cargar Three.js desde jsDelivr. Debe servirse mediante HTTP; no abras `index.html` directamente como archivo.
-
-1. Abrí el repositorio en Visual Studio Code.
-2. Iniciá Live Server desde `index.html`.
-3. Abrí la dirección local que muestra la extensión.
+No abras el archivo directamente con `file://`; los módulos necesitan un servidor HTTP.
 
 ## Controles
 
 | Acción | Computador | Celular / tablet |
 |---|---|---|
-| Acelerar | Flecha arriba / W | Botón ACELERAR |
-| Frenar | Flecha abajo / S | Botón FRENAR |
-| Girar izquierda | Flecha izquierda / A | Botón ◀ |
-| Girar derecha | Flecha derecha / D | Botón ▶ |
+| Acelerar | Flecha arriba / W | ACELERAR |
+| Frenar | Flecha abajo / S | FRENAR |
+| Girar izquierda | Flecha izquierda / A | ◀ |
+| Girar derecha | Flecha derecha / D | ▶ |
+| Solicitar carrera | Botón MOTO, MOTO | Botón MOTO, MOTO |
 
-## Ajustar velocidad
+## Ajustes
 
-En `src/main.js`, dentro de `PHYSICS`:
-- `maxSpeed`: velocidad máxima en metros por segundo.
-- `acceleration`: fuerza de aceleración.
-- `braking`: fuerza de frenado.
-- `maxSteerAngle`: ángulo máximo de dirección.
-
-## Estructura
-
-```text
-MotoTaxi/
-├── index.html
-├── README.md
-└── src/
-    ├── main.js
-    └── styles.css
-```
+En `src/main.js`, el objeto `PHYSICS` permite ajustar velocidad máxima, aceleración, frenado y dirección.
 
 ## Tecnologías
 
-- HTML5, CSS3 y JavaScript ES Modules
+- HTML5 y CSS3
+- JavaScript ES Modules
 - Three.js 0.170.0
 
-## Pendiente para la siguiente iteración
+## Próximas mejoras
 
-1. Prueba real en navegador de escritorio y celular para ajustar sensibilidad y cámara.
-2. Colisiones con andenes, casas y límites del barrio.
-3. Calibración de distancias y posición de manzanas con capturas de mapa más amplias.
-4. Tráfico, pasajeros, recogidas y tarifas.
+1. Colisiones y comportamiento de tráfico ante semáforos.
+2. Mejoras visuales de edificios, andenes, mobiliario y moto.
+3. Mapa de ruta y distancia al pasajero/destino.
+4. Guardado de dinero y progreso entre sesiones.
+5. Pruebas de rendimiento en diferentes celulares y computadores.
