@@ -224,19 +224,19 @@ function createNeighborhood() {
 
   // La captura muestra carreras horizontales y calles verticales.
   // Coordenadas aproximadas: Calle 31 al oeste, Calle 32 al centro-este, Calle 33 al este.
-  const calleX=[-58,-20,18,56];
-  const carreraZ=[-88,-56,-24,8,40,72];
-  const calleNames=['CALLE 31','CALLE 32','CALLE 33','CALLE 34'];
-  const carreraNames=['CARRERA 2','CARRERA 3','CARRERA 3A','CARRERA 4','CARRERA 4A','CARRERA 5'];
+  const calleX=[-58,-20,18];
+  const carreraZ=[-96,-72,-40,-8,24,56,88];
+  const calleNames=['CALLE 31','CALLE 32','CALLE 33'];
+  const carreraNames=['CARRERA 2','CARRERA 2A','CARRERA 3','CARRERA 3A','CARRERA 4','CARRERA 4A','CARRERA 5'];
 
   // Calle 32 y Carrera 2A aparecen pavimentadas en las vistas de marzo de 2024.
   calleX.forEach((x,i)=>createRoadSegment(x,0,205,7.2,'z',i===1?'paved':'earth'));
-  carreraZ.forEach((z,i)=>createRoadSegment(0,z,205,7.2,'x',(i===2||i===3)?'paved':'earth'));
+  carreraZ.forEach((z,i)=>createRoadSegment(0,z,205,7.2,'x',(i===1||i===3)?'paved':'earth'));
 
   // Parque Guayacanes: manzana entre Carrera 3 y Carrera 3A, al costado de Calle 32.
-  createPark(-1,-40,27,24,'PARQUE GUAYACANES',0);
-  // Parque de los Enamorados al sur-oriente del anterior, próximo a Carrera 4.
-  createPark(37,-8,27,25,'PARQUE DE LOS ENAMORADOS',1);
+  createPark(-1,-24,27,24,'PARQUE GUAYACANES',0);
+  // Parque de los Enamorados en la manzana vecina, hacia Calle 33.
+  createPark(37,8,27,25,'PARQUE DE LOS ENAMORADOS',1);
 
   // Manzanas: casas pequeñas y medianas, patios, separaciones y árboles.
   let index=0;
@@ -244,7 +244,7 @@ function createNeighborhood() {
     for(let iz=0;iz<carreraZ.length-1;iz++) {
       const cx=(calleX[ix]+calleX[ix+1])/2;
       const cz=(carreraZ[iz]+carreraZ[iz+1])/2;
-      const parkBlock=(ix===1&&iz===1)||(ix===2&&iz===2);
+      const parkBlock=(ix===1&&iz===2)||(ix===1&&iz===3)||(ix===2&&iz===3);
       if(parkBlock) continue;
 
       // Dos o tres casas por manzana; no se llena cada lote para conservar patios y vegetación.
@@ -302,7 +302,7 @@ function setupScene() {
   createNeighborhood();
   motorcycle=createMotorcycle();
   // Inicio sobre Calle 32, cerca del tramo que aparece al comienzo del recorrido del video.
-  motorcycle.position.set(-20,.02,66);
+  motorcycle.position.set(-20,.02,82);
   scene.add(motorcycle);
   camera.position.set(-20,5,78);
   cameraLook.set(-20,1.1,60);
