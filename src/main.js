@@ -32,7 +32,7 @@ function addRod(parent,a,b,r,mat){
   m.position.copy(p).add(q).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());m.castShadow=true;parent.add(m);return m;
 }
 function makeText(text,width=5.8){
-  const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d);
+  const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d');
   x.fillStyle='rgba(20,29,32,.86)';x.fillRect(0,0,512,128);x.strokeStyle='#e5c36c';x.lineWidth=7;x.strokeRect(4,4,504,120);
   x.fillStyle='#fff';x.font='bold 43px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(text,256,65);
   const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));sprite.scale.set(width,1.45,1);return sprite;
