@@ -13,12 +13,12 @@ let cameraLook = new THREE.Vector3();
 const input = { left:false, right:false, accelerate:false, brake:false };
 
 const PHYSICS = {
-  maxSpeed: 18,                // 64.8 km/h: límite de seguridad ajustable
-  acceleration: 5.2,           // m/s²
-  braking: 9.5,                // m/s²
+  maxSpeed: 14,                // 50.4 km/h: límite urbano ajustable
+  acceleration: 3.2,           // m/s²
+  braking: 7.5,                // m/s²
   rollingResistance: 1.15,     // m/s²
   wheelbase: 2.15,              // metros
-  maxSteerAngle: 0.43,         // radianes
+  maxSteerAngle: 0.30,         // radianes
   steeringResponse: 5.5,
   leanAngle: 0.19
 };
