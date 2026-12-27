@@ -125,7 +125,7 @@ function createCar(x,z,color,rotation=0){
   g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);return g;
 }
 function createTraffic(){
-  [[-27,8,'#d6d8d4',Math.PI/2],[10,40,'#315b85',Math.PI/2],[-48,-72,'#bd7a32',0],[12,72,'#e5e0d3',0]].forEach(v=>createCar(...v));
+  [[-27,14.5,'#d6d8d4',Math.PI/2],[10,46.5,'#315b85',Math.PI/2],[-50.5,-72,'#bd7a32',0],[10.5,72,'#e5e0d3',0]].forEach(v=>createCar(...v));
   const routes=[{x:-58,z:-90,axis:'z',dir:1,color:'#bd4038'},{x:18,z:82,axis:'z',dir:-1,color:'#326a9a'},{x:-90,z:-8,axis:'x',dir:1,color:'#d5d5cf'},{x:90,z:56,axis:'x',dir:-1,color:'#a9a34b'}];
   routes.forEach(r=>{const car=createCar(r.x,r.z,r.color,r.axis==='x'?(r.dir>0?-Math.PI/2:Math.PI/2):(r.dir>0?Math.PI:0));traffic.push({...r,car});});
 }
