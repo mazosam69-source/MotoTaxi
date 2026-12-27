@@ -350,7 +350,7 @@ function updateBike(dt) {
   const distance=speed*dt;
   motorcycle.position.x+=Math.sin(heading)*distance;
   motorcycle.position.z-=Math.cos(heading)*distance;
-  motorcycle.rotation.y=heading;
+  motorcycle.rotation.y=-heading;
   motorcycle.rotation.z=-steerAngle*Math.min(speed/11,1)*PHYSICS.leanAngle;
 
   // Las ruedas giran visualmente según la distancia recorrida.
