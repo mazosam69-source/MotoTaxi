@@ -13,6 +13,7 @@ const balanceLabel = $('#fare');
 let scene, camera, renderer, bike, clock;
 let speed=0, heading=0, steering=0, elapsed=0, cash=0;
 let cameraLook=new THREE.Vector3();
+let viewportAspect=1;
 let mission=null, passenger=null, destinationMarker=null;
 const traffic=[], lights=[];
 const input={left:false,right:false,accelerate:false,brake:false};
@@ -232,17 +233,14 @@ function updateBike(dt){
   bike.userData.wheels.forEach(w=>w.rotation.x-=distance/.39);speedLabel.textContent=Math.round(speed*3.6);
 }
 function updateCamera(dt){
-  const aspect=innerWidth/innerHeight;
-  const fov=2*Math.atan(Math.tan(THREE.MathUtils.degToRad(85)/2)/aspect)*180/Math.PI;
-  camera.fov=THREE.MathUtils.clamp(fov,48,82);camera.aspect=aspect;camera.updateProjectionMatrix();
-  const distance=aspect>1.3?9.8:8.2;
-  const desired=new THREE.Vector3(bike.position.x-Math.sin(heading)*distance,aspect>1.3?4.7:4.1,bike.position.z+Math.cos(heading)*distance);
+  const distance=viewportAspect>1.3?9.8:8.2;
+  const desired=new THREE.Vector3(bike.position.x-Math.sin(heading)*distance,viewportAspect>1.3?4.7:4.1,bike.position.z+Math.cos(heading)*distance);
   camera.position.lerp(desired,1-Math.exp(-6.5*dt));
   const ahead=4.5+Math.min(speed*.18,3);
   const look=new THREE.Vector3(bike.position.x+Math.sin(heading)*ahead,1.15,bike.position.z-Math.cos(heading)*ahead);
   cameraLook.lerp(look,1-Math.exp(-7*dt));camera.lookAt(cameraLook);
 }
-function resize(){if(!camera||!renderer)return;renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));}
+function resize(){if(!camera||!renderer)return;viewportAspect=innerWidth/innerHeight;camera.aspect=viewportAspect;const fov=2*Math.atan(Math.tan(THREE.MathUtils.degToRad(85)/2)/viewportAspect)*180/Math.PI;camera.fov=THREE.MathUtils.clamp(fov,48,82);camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));}
 function animate(){
   requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.033);elapsed+=dt;
   updateBike(dt);updateTraffic(dt);updateMission(dt);updateCamera(dt);renderer.render(scene,camera);
