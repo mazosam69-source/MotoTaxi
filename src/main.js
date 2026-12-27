@@ -14,7 +14,8 @@ const input = { left:false, right:false, accelerate:false, brake:false };
 const missionLabel = document.querySelector('#mission-text');
 const missionStatus = document.querySelector('#mission-status');
 const callButton = document.querySelector('#call-moto');
-const fareLabel = document.querySelector('#fare');
+const balanceLabel = document.querySelector('#fare');
+let cashBalance = 0;
 const toastLabel = document.querySelector('#toast');
 let mission = null;
 let passenger = null;
@@ -1753,7 +1754,8 @@ function finishMission() {
   if(callButton)callButton.disabled=false;
   if(destinationMarker){scene.remove(destinationMarker);destinationMarker=null;}
   if(passenger){scene.remove(passenger.person);scene.remove(passenger.marker);passenger=null;}
-  setTimeout(()=>{if(mission&&mission.phase==='done')mission=null;},2500);
+  const completedMission=mission;
+  setTimeout(()=>{if(mission===completedMission&&mission?.phase==='done')mission=null;},2500);
 }
 
 function setupScene() {
