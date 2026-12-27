@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#101820" />
+  <meta name="description" content="MotoTaxi Puerto Boyacá: prototipo de conducción 3D." />
+  <title>MotoTaxi Puerto Boyacá</title>
+  <link rel="stylesheet" href="./src/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="game">
+    <div id="viewport" aria-label="Escenario 3D del juego"></div>
+
+    <header class="hud">
+      <div class="brand">
+        <span class="brand-mark">MT</span>
+        <div>
+          <strong>MOTOTAXI</strong>
+          <small>PUERTO BOYACÁ · PROTOTIPO 01</small>
+        </div>
+      </div>
+      <div class="speed-card">
+        <span class="hud-label">VELOCIDAD</span>
+        <div><strong id="speed">0</strong><span> km/h</span></div>
+      </div>
+    </header>
+
+    <section class="mission-card">
+      <span class="status-dot"></span>
+      <div><strong>Modo libre</strong><small>Explorá la carretera</small></div>
+    </section>
+
+    <div class="help-tip" id="help-tip">
+      <strong>¿Cómo manejar?</strong>
+      <span>↑ / W acelerar</span>
+      <span>↓ / S frenar</span>
+      <span>← → / A D girar</span>
+    </div>
+
+    <div class="mobile-controls" aria-label="Controles táctiles">
+      <div class="steering">
+        <button class="control-btn" data-control="left" aria-label="Girar a la izquierda">◀</button>
+        <button class="control-btn" data-control="right" aria-label="Girar a la derecha">▶</button>
+      </div>
+      <div class="pedals">
+        <button class="control-btn brake" data-control="brake">FRENAR</button>
+        <button class="control-btn accelerate" data-control="accelerate">ACELERAR</button>
+      </div>
+    </div>
+
+    <div class="loading" id="loading">Preparando la moto...</div>
+    <div class="error-message" id="error-message" hidden></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
