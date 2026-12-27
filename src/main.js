@@ -11,6 +11,18 @@ let heading = 0;               // radianes; 0 = norte (-Z)
 let steering = 0;
 let cameraLook = new THREE.Vector3();
 const input = { left:false, right:false, accelerate:false, brake:false };
+const missionLabel = document.querySelector('#mission-text');
+const missionStatus = document.querySelector('#mission-status');
+const callButton = document.querySelector('#call-moto');
+const fareLabel = document.querySelector('#fare');
+const toastLabel = document.querySelector('#toast');
+let mission = null;
+let passenger = null;
+let destinationMarker = null;
+let traffic = [];
+let trafficLights = [];
+let gameElapsed = 0;
+let toastTimeout = 0;
 
 const PHYSICS = {
   maxSpeed: 14,                // 50.4 km/h: límite urbano ajustable
@@ -273,6 +285,1475 @@ function createNeighborhood() {
     const z=-105+Math.floor(i/11)*210;
     createTree(x,z,.9);
   }
+}
+
+function createCar(x,z,color='#d84b3e',rotation=0) {
+  const car=new THREE.Group();
+  const body=mat(color,.48,.12), glass=mat('#7b9ca6',.25,.1), tire=mat('#202327');
+  box(car,[2.05,.72,4.05],[0,.75,0],body,'carro');
+  box(car,[1.7,.72,1.85],[0,1.38,-.12],glass,'cabina');
+  for(const wx of [-.88,.88]) for(const wz of [-1.28,1.28]) {
+    const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.18,12),tire);
+    wheel.rotation.z=Math.PI/2; wheel.position.set(wx,.42,wz); car.add(wheel);
+  }
+  for(const lx of [-.68,.68]) {
+    box(car,[.35,.18,.08],[lx,.86,-2.05],mat('#fff0bf'),'farola');
+    box(car,[.35,.18,.08],[lx,.86,2.05],mat('#e33b35'),'stop');
+  }
+  car.position.set(x,0,z); car.rotation.y=rotation; scene.add(car);
+  return car;
+}
+function createTraffic() {
+  // Vehículos estacionados junto al andén, sin bloquear el carril.
+  [[-27,8,'#d6d8d4',Math.PI/2],[10,40,'#315b85',Math.PI/2],[-48,-72,'#bd7a32',0],[12,72,'#e5e0d3',0]].forEach(v=>createCar(v[0],v[1],v[2],v[3]));
+  // Tráfico sencillo en recorridos rectos del barrio.
+  const routes=[
+    {x:-58,z:-90,axis:'z',dir:1,color:'#bd4038'},
+    {x:18,z:82,axis:'z',dir:-1,color:'#326a9a'},
+    {x:-90,z:-8,axis:'x',dir:1,color:'#d5d5cf'},
+    {x:90,z:56,axis:'x',dir:-1,color:'#a9a34b'}
+  ];
+  routes.forEach(route=>{
+    const car=createCar(route.x,route.z,route.color,route.axis==='x'?(route.dir>0?-Math.PI/2:Math.PI/2):(route.dir>0?Math.PI:0));
+    traffic.push({...route,car});
+  });
+}
+function createTrafficLight(x,z,rotation=0) {
+  const pole=mat('#30383b'), housing=mat('#20282b');
+  cylinder(scene,.075,.075,4,[x,2,z],pole);
+  box(scene,[.48,1.22,.38],[x,3.75,z],housing,'semaforo');
+  const bulbs=[];
+  [['#e33b35',4.12],['#e8bb36',3.76],['#48b96a',3.4]].forEach(([color,y])=>{
+    const bulb=new THREE.Mesh(new THREE.SphereGeometry(.135,12,10),mat(color));
+    bulb.position.set(x,y,z-.205); scene.add(bulb); bulbs.push(bulb);
+  });
+  trafficLights.push({bulbs,offset:Math.random()*8});
+}
+function createStreetInfrastructure() {
+  // Semáforos en cruces principales y señales de PARE en vías secundarias.
+  [[-20,-8],[18,24],[-58,56]].forEach(([x,z])=>createTrafficLight(x+5,z+5));
+  const signMat=mat('#f4f0e6'), redMat=mat('#c93330');
+  [[-24,-72],[14,40]].forEach(([x,z])=>{
+    cylinder(scene,.055,.055,2.5,[x,1.25,z],mat('#555b5c'));
+    cylinder(scene,.48,.48,.08,[x,2.45,z],redMat,[Math.PI/2,0,0],6);
+    const label=makeTextSprite('PARE',2.2); label.position.set(x,2.45,z-.12); scene.add(label);
+  });
+}
+function updateTraffic(dt) {
+  for(const item of traffic) {
+    if(item.axis==='z') {
+      item.car.position.z+=item.dir*dt*4.2;
+      if(item.car.position.z>105)item.car.position.z=-105;
+      if(item.car.position.z< -105)item.car.position.z=105;
+    } else {
+      item.car.position.x+=item.dir*dt*4.2;
+      if(item.car.position.x>105)item.car.position.x=-105;
+      if(item.car.position.x< -105)item.car.position.x=105;
+    }
+  }
+  trafficLights.forEach(light=>{
+    const phase=(gameElapsed+light.offset)%12;
+    const active=phase<5?2:phase<6?1:0;
+    light.bulbs.forEach((bulb,i)=>{
+      bulb.material.emissive=new THREE.Color(i===active?['#e33b35','#e8bb36','#48b96a'][i]:'#111111');
+      bulb.material.emissiveIntensity=i===active?1.8:.05;
+    });
+  });
+}
+function randomRoadPoint() {
+  const points=[[-58,-72],[-20,-40],[-20,24],[18,-8],[18,56],[-58,24],[-20,88],[18,-72]];
+  const p=points[Math.floor(Math.random()*points.length)];
+  return new THREE.Vector3(p[0]+(Math.random()-.5)*2,.04,p[1]+(Math.random()-.5)*2);
+}
+function makePassenger(position) {
+  const person=new THREE.Group(), skin=mat('#986b4c'), shirt=mat(['#e3a53c','#4b78a8','#a44e48','#55916a'][Math.floor(Math.random()*4)]), pants=mat('#303b48');
+  cylinder(person,.2,.23,.68,[0,1.05,0],shirt);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.19,12,10),skin); head.position.y=1.52; person.add(head);
+  rod(person,[-.13,.95,0],[-.19,.35,.05],.075,pants);
+  rod(person,[.13,.95,0],[.19,.35,.05],.075,pants);
+  rod(person,[-.17,1.25,0],[-.3,.8,-.05],.065,shirt);
+  rod(person,[.17,1.25,0],[.3,.8,-.05],.065,shirt);
+  person.position.copy(position); scene.add(person);
+  const marker=new THREE.Mesh(new THREE.ConeGeometry(.35,.85,12),mat('#f5bd45'));
+  marker.position.set(position.x,2.45,position.z); scene.add(marker);
+  return {person,marker,position:position.clone(),running:false};
+}
+function showToast(message) {
+  if(!toastLabel)return;
+  toastLabel.textContent=message; toastLabel.hidden=false;
+  clearTimeout(toastTimeout); toastTimeout=setTimeout(()=>toastLabel.hidden=true,2800);
+}
+function updateMissionText(text,status='') {
+  if(missionLabel)missionLabel.textContent=text;
+  if(missionStatus)missionStatus.textContent=status;
+}
+function requestMoto() {
+  if(mission && mission.phase!=='done') {
+    showToast('Terminá primero la carrera que tenés activa.');
+    return;
+  }
+  const pickup=randomRoadPoint(), dropoff=randomRoadPoint();
+  while(dropoff.distanceTo(pickup)<55) dropoff.copy(randomRoadPoint());
+  const fare=3000+Math.floor(Math.random()*3)*1000;
+  passenger=makePassenger(pickup);
+  const marker=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,.12,20),mat('#f5bd45'));
+  marker.position.set(dropoff.x,.12,dropoff.z); scene.add(marker);
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,5,8),new THREE.MeshBasicMaterial({color:'#f5bd45',transparent:true,opacity:.42}));
+  beam.position.set(dropoff.x,2.6,dropoff.z); scene.add(beam);
+  destinationMarker=new THREE.Group(); destinationMarker.add(marker,beam); scene.add(destinationMarker);
+  mission={phase:'pickup',pickup,dropoff,fare,passengerName:['Don Carlos','Doña Marta','Kevin','La Mona','Andrés','Doña Gloria'][Math.floor(Math.random()*6)],refused:false};
+  if(callButton)callButton.disabled=true;
+  if(fareLabel)fareLabel.textContent='
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color('#a9c8d5');
+  scene.fog=new THREE.Fog('#a9c8d5',95,260);
+  camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,700);
+
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.12;
+  viewport.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight('#e7f4ff','#66764d',2.0));
+  const sun=new THREE.DirectionalLight('#fff0d2',2.8);
+  sun.position.set(-45,65,35); sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left=-90; sun.shadow.camera.right=90;
+  sun.shadow.camera.top=90; sun.shadow.camera.bottom=-90;
+  sun.shadow.normalBias=.04; scene.add(sun);
+
+  createNeighborhood();
+  createStreetInfrastructure();
+  createTraffic();
+  motorcycle=createMotorcycle();
+  // Inicio sobre Calle 32, cerca del tramo que aparece al comienzo del recorrido del video.
+  motorcycle.position.set(-20,.02,82);
+  scene.add(motorcycle);
+  camera.position.set(-20,5,78);
+  cameraLook.set(-20,1.1,60);
+  clock=new THREE.Clock();
+}
+
+function setControl(control,pressed) {
+  if(!(control in input)) return;
+  input[control]=pressed;
+  document.querySelectorAll('[data-control="'+control+'"]').forEach(b=>b.classList.toggle('active',pressed));
+}
+function bindControls() {
+  const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'accelerate',KeyW:'accelerate',ArrowDown:'brake',KeyS:'brake'};
+  addEventListener('keydown',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,true);}});
+  addEventListener('keyup',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,false);}});
+  addEventListener('blur',()=>Object.keys(input).forEach(c=>setControl(c,false)));
+  document.querySelectorAll('[data-control]').forEach(button=>{
+    const c=button.dataset.control;
+    button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture?.(e.pointerId);setControl(c,true);});
+    const release=e=>{e.preventDefault();setControl(c,false);};
+    button.addEventListener('pointerup',release);
+    button.addEventListener('pointercancel',release);
+    button.addEventListener('lostpointercapture',()=>setControl(c,false));
+    button.addEventListener('contextmenu',e=>e.preventDefault());
+  });
+}
+
+function updateBike(dt) {
+  const throttle=input.accelerate?1:0;
+  const brake=input.brake?1:0;
+  const drag=PHYSICS.rollingResistance;
+  speed+=throttle*PHYSICS.acceleration*dt;
+  speed-=brake*PHYSICS.braking*dt;
+  if(!throttle && !brake) speed-=drag*dt;
+  speed=THREE.MathUtils.clamp(speed,0,PHYSICS.maxSpeed);
+
+  const steerTarget=Number(input.right)-Number(input.left);
+  steering=THREE.MathUtils.damp(steering,steerTarget,PHYSICS.steeringResponse,dt);
+
+  // Modelo bicicleta: girar depende de la velocidad y del ángulo de dirección.
+  const steerAngle=steering*PHYSICS.maxSteerAngle;
+  const yawRate=(speed/PHYSICS.wheelbase)*Math.tan(steerAngle);
+  heading+=yawRate*dt;
+
+  const distance=speed*dt;
+  motorcycle.position.x+=Math.sin(heading)*distance;
+  motorcycle.position.z-=Math.cos(heading)*distance;
+  motorcycle.rotation.y=-heading;
+  motorcycle.rotation.z=-steerAngle*Math.min(speed/11,1)*PHYSICS.leanAngle;
+
+  // Las ruedas giran visualmente según la distancia recorrida.
+  for(const wheel of motorcycle.userData.wheels) wheel.rotation.x-=distance/.39;
+  speedLabel.textContent=String(Math.round(speed*3.6));
+}
+
+function updateCamera(dt) {
+  // Posición calculada desde el rumbo real: siempre detrás de la moto.
+  const followDistance=8.6;
+  const desired=new THREE.Vector3(
+    motorcycle.position.x-Math.sin(heading)*followDistance,
+    4.1+Math.min(speed*.035,1.0),
+    motorcycle.position.z+Math.cos(heading)*followDistance
+  );
+  // Cámara con amortiguación estable: sin saltos ni retraso excesivo en curvas.
+  const followBlend=1-Math.exp(-5.8*dt);
+  camera.position.lerp(desired,followBlend);
+
+  const lookAhead=4.5+Math.min(speed*.18,3.0);
+  const desiredLook=new THREE.Vector3(
+    motorcycle.position.x+Math.sin(heading)*lookAhead,
+    1.15,
+    motorcycle.position.z-Math.cos(heading)*lookAhead
+  );
+  cameraLook.lerp(desiredLook,1-Math.exp(-7.0*dt));
+  camera.lookAt(cameraLook);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.033);
+  gameElapsed+=dt;
+  updateBike(dt);
+  updateTraffic(dt);
+  updateMission(dt);
+  updateCamera(dt);
+  renderer.render(scene,camera);
+}
+function resize() {
+  if(!camera||!renderer)return;
+  camera.aspect=innerWidth/innerHeight;
+  const aspect=innerWidth/innerHeight;
+  camera.fov=THREE.MathUtils.clamp(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(85)/2)/aspect)*180/Math.PI,48,82);
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+}
+function start() {
+  try {
+    setupScene(); bindControls(); resize(); addEventListener('resize',resize);
+    if(callButton)callButton.addEventListener('click',requestMoto);
+    loadingLabel.hidden=true; animate();
+  } catch(error) {
+    console.error(error); loadingLabel.hidden=true; errorLabel.hidden=false;
+    errorLabel.textContent='No se pudo iniciar el mundo 3D: '+error.message;
+  }
+}
+start();+fare.toLocaleString('es-CO');
+  updateMissionText('Recogé a '+mission.passengerName,'Pasajero esperando · Tarifa estimada 
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color('#a9c8d5');
+  scene.fog=new THREE.Fog('#a9c8d5',95,260);
+  camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,700);
+
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.12;
+  viewport.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight('#e7f4ff','#66764d',2.0));
+  const sun=new THREE.DirectionalLight('#fff0d2',2.8);
+  sun.position.set(-45,65,35); sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left=-90; sun.shadow.camera.right=90;
+  sun.shadow.camera.top=90; sun.shadow.camera.bottom=-90;
+  sun.shadow.normalBias=.04; scene.add(sun);
+
+  createNeighborhood();
+  motorcycle=createMotorcycle();
+  // Inicio sobre Calle 32, cerca del tramo que aparece al comienzo del recorrido del video.
+  motorcycle.position.set(-20,.02,82);
+  scene.add(motorcycle);
+  camera.position.set(-20,5,78);
+  cameraLook.set(-20,1.1,60);
+  clock=new THREE.Clock();
+}
+
+function setControl(control,pressed) {
+  if(!(control in input)) return;
+  input[control]=pressed;
+  document.querySelectorAll('[data-control="'+control+'"]').forEach(b=>b.classList.toggle('active',pressed));
+}
+function bindControls() {
+  const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'accelerate',KeyW:'accelerate',ArrowDown:'brake',KeyS:'brake'};
+  addEventListener('keydown',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,true);}});
+  addEventListener('keyup',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,false);}});
+  addEventListener('blur',()=>Object.keys(input).forEach(c=>setControl(c,false)));
+  document.querySelectorAll('[data-control]').forEach(button=>{
+    const c=button.dataset.control;
+    button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture?.(e.pointerId);setControl(c,true);});
+    const release=e=>{e.preventDefault();setControl(c,false);};
+    button.addEventListener('pointerup',release);
+    button.addEventListener('pointercancel',release);
+    button.addEventListener('lostpointercapture',()=>setControl(c,false));
+    button.addEventListener('contextmenu',e=>e.preventDefault());
+  });
+}
+
+function updateBike(dt) {
+  const throttle=input.accelerate?1:0;
+  const brake=input.brake?1:0;
+  const drag=PHYSICS.rollingResistance;
+  speed+=throttle*PHYSICS.acceleration*dt;
+  speed-=brake*PHYSICS.braking*dt;
+  if(!throttle && !brake) speed-=drag*dt;
+  speed=THREE.MathUtils.clamp(speed,0,PHYSICS.maxSpeed);
+
+  const steerTarget=Number(input.right)-Number(input.left);
+  steering=THREE.MathUtils.damp(steering,steerTarget,PHYSICS.steeringResponse,dt);
+
+  // Modelo bicicleta: girar depende de la velocidad y del ángulo de dirección.
+  const steerAngle=steering*PHYSICS.maxSteerAngle;
+  const yawRate=(speed/PHYSICS.wheelbase)*Math.tan(steerAngle);
+  heading+=yawRate*dt;
+
+  const distance=speed*dt;
+  motorcycle.position.x+=Math.sin(heading)*distance;
+  motorcycle.position.z-=Math.cos(heading)*distance;
+  motorcycle.rotation.y=-heading;
+  motorcycle.rotation.z=-steerAngle*Math.min(speed/11,1)*PHYSICS.leanAngle;
+
+  // Las ruedas giran visualmente según la distancia recorrida.
+  for(const wheel of motorcycle.userData.wheels) wheel.rotation.x-=distance/.39;
+  speedLabel.textContent=String(Math.round(speed*3.6));
+}
+
+function updateCamera(dt) {
+  // Posición calculada desde el rumbo real: siempre detrás de la moto.
+  const followDistance=8.6;
+  const desired=new THREE.Vector3(
+    motorcycle.position.x-Math.sin(heading)*followDistance,
+    4.1+Math.min(speed*.035,1.0),
+    motorcycle.position.z+Math.cos(heading)*followDistance
+  );
+  // Cámara con amortiguación estable: sin saltos ni retraso excesivo en curvas.
+  const followBlend=1-Math.exp(-5.8*dt);
+  camera.position.lerp(desired,followBlend);
+
+  const lookAhead=4.5+Math.min(speed*.18,3.0);
+  const desiredLook=new THREE.Vector3(
+    motorcycle.position.x+Math.sin(heading)*lookAhead,
+    1.15,
+    motorcycle.position.z-Math.cos(heading)*lookAhead
+  );
+  cameraLook.lerp(desiredLook,1-Math.exp(-7.0*dt));
+  camera.lookAt(cameraLook);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.033);
+  updateBike(dt);
+  updateCamera(dt);
+  renderer.render(scene,camera);
+}
+function resize() {
+  if(!camera||!renderer)return;
+  camera.aspect=innerWidth/innerHeight;
+  camera.fov=innerWidth<700?74:68;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+}
+function start() {
+  try {
+    setupScene(); bindControls(); resize(); addEventListener('resize',resize);
+    loadingLabel.hidden=true; animate();
+  } catch(error) {
+    console.error(error); loadingLabel.hidden=true; errorLabel.hidden=false;
+    errorLabel.textContent='No se pudo iniciar el mundo 3D: '+error.message;
+  }
+}
+start();+fare.toLocaleString('es-CO'));
+  showToast('¡Nueva carrera! Buscá el marcador amarillo.');
+}
+function updateMission(dt) {
+  if(!mission)return;
+  if(mission.phase==='pickup') {
+    passenger.marker.position.y=2.35+Math.sin(gameElapsed*3)*.18;
+    if(motorcycle.position.distanceTo(passenger.position)<4.2) {
+      scene.remove(passenger.marker); scene.remove(passenger.person); passenger=null;
+      mission.phase='dropoff';
+      updateMissionText('Llevá a '+mission.passengerName+' al destino','Destino marcado · 
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color('#a9c8d5');
+  scene.fog=new THREE.Fog('#a9c8d5',95,260);
+  camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,700);
+
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.12;
+  viewport.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight('#e7f4ff','#66764d',2.0));
+  const sun=new THREE.DirectionalLight('#fff0d2',2.8);
+  sun.position.set(-45,65,35); sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left=-90; sun.shadow.camera.right=90;
+  sun.shadow.camera.top=90; sun.shadow.camera.bottom=-90;
+  sun.shadow.normalBias=.04; scene.add(sun);
+
+  createNeighborhood();
+  motorcycle=createMotorcycle();
+  // Inicio sobre Calle 32, cerca del tramo que aparece al comienzo del recorrido del video.
+  motorcycle.position.set(-20,.02,82);
+  scene.add(motorcycle);
+  camera.position.set(-20,5,78);
+  cameraLook.set(-20,1.1,60);
+  clock=new THREE.Clock();
+}
+
+function setControl(control,pressed) {
+  if(!(control in input)) return;
+  input[control]=pressed;
+  document.querySelectorAll('[data-control="'+control+'"]').forEach(b=>b.classList.toggle('active',pressed));
+}
+function bindControls() {
+  const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'accelerate',KeyW:'accelerate',ArrowDown:'brake',KeyS:'brake'};
+  addEventListener('keydown',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,true);}});
+  addEventListener('keyup',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,false);}});
+  addEventListener('blur',()=>Object.keys(input).forEach(c=>setControl(c,false)));
+  document.querySelectorAll('[data-control]').forEach(button=>{
+    const c=button.dataset.control;
+    button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture?.(e.pointerId);setControl(c,true);});
+    const release=e=>{e.preventDefault();setControl(c,false);};
+    button.addEventListener('pointerup',release);
+    button.addEventListener('pointercancel',release);
+    button.addEventListener('lostpointercapture',()=>setControl(c,false));
+    button.addEventListener('contextmenu',e=>e.preventDefault());
+  });
+}
+
+function updateBike(dt) {
+  const throttle=input.accelerate?1:0;
+  const brake=input.brake?1:0;
+  const drag=PHYSICS.rollingResistance;
+  speed+=throttle*PHYSICS.acceleration*dt;
+  speed-=brake*PHYSICS.braking*dt;
+  if(!throttle && !brake) speed-=drag*dt;
+  speed=THREE.MathUtils.clamp(speed,0,PHYSICS.maxSpeed);
+
+  const steerTarget=Number(input.right)-Number(input.left);
+  steering=THREE.MathUtils.damp(steering,steerTarget,PHYSICS.steeringResponse,dt);
+
+  // Modelo bicicleta: girar depende de la velocidad y del ángulo de dirección.
+  const steerAngle=steering*PHYSICS.maxSteerAngle;
+  const yawRate=(speed/PHYSICS.wheelbase)*Math.tan(steerAngle);
+  heading+=yawRate*dt;
+
+  const distance=speed*dt;
+  motorcycle.position.x+=Math.sin(heading)*distance;
+  motorcycle.position.z-=Math.cos(heading)*distance;
+  motorcycle.rotation.y=-heading;
+  motorcycle.rotation.z=-steerAngle*Math.min(speed/11,1)*PHYSICS.leanAngle;
+
+  // Las ruedas giran visualmente según la distancia recorrida.
+  for(const wheel of motorcycle.userData.wheels) wheel.rotation.x-=distance/.39;
+  speedLabel.textContent=String(Math.round(speed*3.6));
+}
+
+function updateCamera(dt) {
+  // Posición calculada desde el rumbo real: siempre detrás de la moto.
+  const followDistance=8.6;
+  const desired=new THREE.Vector3(
+    motorcycle.position.x-Math.sin(heading)*followDistance,
+    4.1+Math.min(speed*.035,1.0),
+    motorcycle.position.z+Math.cos(heading)*followDistance
+  );
+  // Cámara con amortiguación estable: sin saltos ni retraso excesivo en curvas.
+  const followBlend=1-Math.exp(-5.8*dt);
+  camera.position.lerp(desired,followBlend);
+
+  const lookAhead=4.5+Math.min(speed*.18,3.0);
+  const desiredLook=new THREE.Vector3(
+    motorcycle.position.x+Math.sin(heading)*lookAhead,
+    1.15,
+    motorcycle.position.z-Math.cos(heading)*lookAhead
+  );
+  cameraLook.lerp(desiredLook,1-Math.exp(-7.0*dt));
+  camera.lookAt(cameraLook);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.033);
+  updateBike(dt);
+  updateCamera(dt);
+  renderer.render(scene,camera);
+}
+function resize() {
+  if(!camera||!renderer)return;
+  camera.aspect=innerWidth/innerHeight;
+  camera.fov=innerWidth<700?74:68;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+}
+function start() {
+  try {
+    setupScene(); bindControls(); resize(); addEventListener('resize',resize);
+    loadingLabel.hidden=true; animate();
+  } catch(error) {
+    console.error(error); loadingLabel.hidden=true; errorLabel.hidden=false;
+    errorLabel.textContent='No se pudo iniciar el mundo 3D: '+error.message;
+  }
+}
+start();+mission.fare.toLocaleString('es-CO'));
+      showToast('Pasajero recogido. ¡A llevarlo!');
+    }
+  } else if(mission.phase==='dropoff') {
+    if(motorcycle.position.distanceTo(mission.dropoff)<5.5) {
+      scene.remove(destinationMarker); destinationMarker=null;
+      const outcome=Math.random();
+      if(outcome<.55) {
+        mission.phase='done'; updateMissionText('Carrera completada','El pasajero pagó 
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color('#a9c8d5');
+  scene.fog=new THREE.Fog('#a9c8d5',95,260);
+  camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,700);
+
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.12;
+  viewport.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight('#e7f4ff','#66764d',2.0));
+  const sun=new THREE.DirectionalLight('#fff0d2',2.8);
+  sun.position.set(-45,65,35); sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left=-90; sun.shadow.camera.right=90;
+  sun.shadow.camera.top=90; sun.shadow.camera.bottom=-90;
+  sun.shadow.normalBias=.04; scene.add(sun);
+
+  createNeighborhood();
+  motorcycle=createMotorcycle();
+  // Inicio sobre Calle 32, cerca del tramo que aparece al comienzo del recorrido del video.
+  motorcycle.position.set(-20,.02,82);
+  scene.add(motorcycle);
+  camera.position.set(-20,5,78);
+  cameraLook.set(-20,1.1,60);
+  clock=new THREE.Clock();
+}
+
+function setControl(control,pressed) {
+  if(!(control in input)) return;
+  input[control]=pressed;
+  document.querySelectorAll('[data-control="'+control+'"]').forEach(b=>b.classList.toggle('active',pressed));
+}
+function bindControls() {
+  const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'accelerate',KeyW:'accelerate',ArrowDown:'brake',KeyS:'brake'};
+  addEventListener('keydown',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,true);}});
+  addEventListener('keyup',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,false);}});
+  addEventListener('blur',()=>Object.keys(input).forEach(c=>setControl(c,false)));
+  document.querySelectorAll('[data-control]').forEach(button=>{
+    const c=button.dataset.control;
+    button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture?.(e.pointerId);setControl(c,true);});
+    const release=e=>{e.preventDefault();setControl(c,false);};
+    button.addEventListener('pointerup',release);
+    button.addEventListener('pointercancel',release);
+    button.addEventListener('lostpointercapture',()=>setControl(c,false));
+    button.addEventListener('contextmenu',e=>e.preventDefault());
+  });
+}
+
+function updateBike(dt) {
+  const throttle=input.accelerate?1:0;
+  const brake=input.brake?1:0;
+  const drag=PHYSICS.rollingResistance;
+  speed+=throttle*PHYSICS.acceleration*dt;
+  speed-=brake*PHYSICS.braking*dt;
+  if(!throttle && !brake) speed-=drag*dt;
+  speed=THREE.MathUtils.clamp(speed,0,PHYSICS.maxSpeed);
+
+  const steerTarget=Number(input.right)-Number(input.left);
+  steering=THREE.MathUtils.damp(steering,steerTarget,PHYSICS.steeringResponse,dt);
+
+  // Modelo bicicleta: girar depende de la velocidad y del ángulo de dirección.
+  const steerAngle=steering*PHYSICS.maxSteerAngle;
+  const yawRate=(speed/PHYSICS.wheelbase)*Math.tan(steerAngle);
+  heading+=yawRate*dt;
+
+  const distance=speed*dt;
+  motorcycle.position.x+=Math.sin(heading)*distance;
+  motorcycle.position.z-=Math.cos(heading)*distance;
+  motorcycle.rotation.y=-heading;
+  motorcycle.rotation.z=-steerAngle*Math.min(speed/11,1)*PHYSICS.leanAngle;
+
+  // Las ruedas giran visualmente según la distancia recorrida.
+  for(const wheel of motorcycle.userData.wheels) wheel.rotation.x-=distance/.39;
+  speedLabel.textContent=String(Math.round(speed*3.6));
+}
+
+function updateCamera(dt) {
+  // Posición calculada desde el rumbo real: siempre detrás de la moto.
+  const followDistance=8.6;
+  const desired=new THREE.Vector3(
+    motorcycle.position.x-Math.sin(heading)*followDistance,
+    4.1+Math.min(speed*.035,1.0),
+    motorcycle.position.z+Math.cos(heading)*followDistance
+  );
+  // Cámara con amortiguación estable: sin saltos ni retraso excesivo en curvas.
+  const followBlend=1-Math.exp(-5.8*dt);
+  camera.position.lerp(desired,followBlend);
+
+  const lookAhead=4.5+Math.min(speed*.18,3.0);
+  const desiredLook=new THREE.Vector3(
+    motorcycle.position.x+Math.sin(heading)*lookAhead,
+    1.15,
+    motorcycle.position.z-Math.cos(heading)*lookAhead
+  );
+  cameraLook.lerp(desiredLook,1-Math.exp(-7.0*dt));
+  camera.lookAt(cameraLook);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.033);
+  updateBike(dt);
+  updateCamera(dt);
+  renderer.render(scene,camera);
+}
+function resize() {
+  if(!camera||!renderer)return;
+  camera.aspect=innerWidth/innerHeight;
+  camera.fov=innerWidth<700?74:68;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+}
+function start() {
+  try {
+    setupScene(); bindControls(); resize(); addEventListener('resize',resize);
+    loadingLabel.hidden=true; animate();
+  } catch(error) {
+    console.error(error); loadingLabel.hidden=true; errorLabel.hidden=false;
+    errorLabel.textContent='No se pudo iniciar el mundo 3D: '+error.message;
+  }
+}
+start();+mission.fare.toLocaleString('es-CO'));
+        showToast('¡Pagó completo! +
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color('#a9c8d5');
+  scene.fog=new THREE.Fog('#a9c8d5',95,260);
+  camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,700);
+
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.12;
+  viewport.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight('#e7f4ff','#66764d',2.0));
+  const sun=new THREE.DirectionalLight('#fff0d2',2.8);
+  sun.position.set(-45,65,35); sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left=-90; sun.shadow.camera.right=90;
+  sun.shadow.camera.top=90; sun.shadow.camera.bottom=-90;
+  sun.shadow.normalBias=.04; scene.add(sun);
+
+  createNeighborhood();
+  motorcycle=createMotorcycle();
+  // Inicio sobre Calle 32, cerca del tramo que aparece al comienzo del recorrido del video.
+  motorcycle.position.set(-20,.02,82);
+  scene.add(motorcycle);
+  camera.position.set(-20,5,78);
+  cameraLook.set(-20,1.1,60);
+  clock=new THREE.Clock();
+}
+
+function setControl(control,pressed) {
+  if(!(control in input)) return;
+  input[control]=pressed;
+  document.querySelectorAll('[data-control="'+control+'"]').forEach(b=>b.classList.toggle('active',pressed));
+}
+function bindControls() {
+  const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'accelerate',KeyW:'accelerate',ArrowDown:'brake',KeyS:'brake'};
+  addEventListener('keydown',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,true);}});
+  addEventListener('keyup',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,false);}});
+  addEventListener('blur',()=>Object.keys(input).forEach(c=>setControl(c,false)));
+  document.querySelectorAll('[data-control]').forEach(button=>{
+    const c=button.dataset.control;
+    button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture?.(e.pointerId);setControl(c,true);});
+    const release=e=>{e.preventDefault();setControl(c,false);};
+    button.addEventListener('pointerup',release);
+    button.addEventListener('pointercancel',release);
+    button.addEventListener('lostpointercapture',()=>setControl(c,false));
+    button.addEventListener('contextmenu',e=>e.preventDefault());
+  });
+}
+
+function updateBike(dt) {
+  const throttle=input.accelerate?1:0;
+  const brake=input.brake?1:0;
+  const drag=PHYSICS.rollingResistance;
+  speed+=throttle*PHYSICS.acceleration*dt;
+  speed-=brake*PHYSICS.braking*dt;
+  if(!throttle && !brake) speed-=drag*dt;
+  speed=THREE.MathUtils.clamp(speed,0,PHYSICS.maxSpeed);
+
+  const steerTarget=Number(input.right)-Number(input.left);
+  steering=THREE.MathUtils.damp(steering,steerTarget,PHYSICS.steeringResponse,dt);
+
+  // Modelo bicicleta: girar depende de la velocidad y del ángulo de dirección.
+  const steerAngle=steering*PHYSICS.maxSteerAngle;
+  const yawRate=(speed/PHYSICS.wheelbase)*Math.tan(steerAngle);
+  heading+=yawRate*dt;
+
+  const distance=speed*dt;
+  motorcycle.position.x+=Math.sin(heading)*distance;
+  motorcycle.position.z-=Math.cos(heading)*distance;
+  motorcycle.rotation.y=-heading;
+  motorcycle.rotation.z=-steerAngle*Math.min(speed/11,1)*PHYSICS.leanAngle;
+
+  // Las ruedas giran visualmente según la distancia recorrida.
+  for(const wheel of motorcycle.userData.wheels) wheel.rotation.x-=distance/.39;
+  speedLabel.textContent=String(Math.round(speed*3.6));
+}
+
+function updateCamera(dt) {
+  // Posición calculada desde el rumbo real: siempre detrás de la moto.
+  const followDistance=8.6;
+  const desired=new THREE.Vector3(
+    motorcycle.position.x-Math.sin(heading)*followDistance,
+    4.1+Math.min(speed*.035,1.0),
+    motorcycle.position.z+Math.cos(heading)*followDistance
+  );
+  // Cámara con amortiguación estable: sin saltos ni retraso excesivo en curvas.
+  const followBlend=1-Math.exp(-5.8*dt);
+  camera.position.lerp(desired,followBlend);
+
+  const lookAhead=4.5+Math.min(speed*.18,3.0);
+  const desiredLook=new THREE.Vector3(
+    motorcycle.position.x+Math.sin(heading)*lookAhead,
+    1.15,
+    motorcycle.position.z-Math.cos(heading)*lookAhead
+  );
+  cameraLook.lerp(desiredLook,1-Math.exp(-7.0*dt));
+  camera.lookAt(cameraLook);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.033);
+  updateBike(dt);
+  updateCamera(dt);
+  renderer.render(scene,camera);
+}
+function resize() {
+  if(!camera||!renderer)return;
+  camera.aspect=innerWidth/innerHeight;
+  camera.fov=innerWidth<700?74:68;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+}
+function start() {
+  try {
+    setupScene(); bindControls(); resize(); addEventListener('resize',resize);
+    loadingLabel.hidden=true; animate();
+  } catch(error) {
+    console.error(error); loadingLabel.hidden=true; errorLabel.hidden=false;
+    errorLabel.textContent='No se pudo iniciar el mundo 3D: '+error.message;
+  }
+}
+start();+mission.fare.toLocaleString('es-CO'));
+        finishMission();
+      } else if(outcome<.82) {
+        const paid=Math.max(1000,mission.fare-1000);
+        mission.phase='done'; updateMissionText('Carrera completada','Regateó, pero pagó 
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color('#a9c8d5');
+  scene.fog=new THREE.Fog('#a9c8d5',95,260);
+  camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,700);
+
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.12;
+  viewport.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight('#e7f4ff','#66764d',2.0));
+  const sun=new THREE.DirectionalLight('#fff0d2',2.8);
+  sun.position.set(-45,65,35); sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left=-90; sun.shadow.camera.right=90;
+  sun.shadow.camera.top=90; sun.shadow.camera.bottom=-90;
+  sun.shadow.normalBias=.04; scene.add(sun);
+
+  createNeighborhood();
+  motorcycle=createMotorcycle();
+  // Inicio sobre Calle 32, cerca del tramo que aparece al comienzo del recorrido del video.
+  motorcycle.position.set(-20,.02,82);
+  scene.add(motorcycle);
+  camera.position.set(-20,5,78);
+  cameraLook.set(-20,1.1,60);
+  clock=new THREE.Clock();
+}
+
+function setControl(control,pressed) {
+  if(!(control in input)) return;
+  input[control]=pressed;
+  document.querySelectorAll('[data-control="'+control+'"]').forEach(b=>b.classList.toggle('active',pressed));
+}
+function bindControls() {
+  const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'accelerate',KeyW:'accelerate',ArrowDown:'brake',KeyS:'brake'};
+  addEventListener('keydown',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,true);}});
+  addEventListener('keyup',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,false);}});
+  addEventListener('blur',()=>Object.keys(input).forEach(c=>setControl(c,false)));
+  document.querySelectorAll('[data-control]').forEach(button=>{
+    const c=button.dataset.control;
+    button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture?.(e.pointerId);setControl(c,true);});
+    const release=e=>{e.preventDefault();setControl(c,false);};
+    button.addEventListener('pointerup',release);
+    button.addEventListener('pointercancel',release);
+    button.addEventListener('lostpointercapture',()=>setControl(c,false));
+    button.addEventListener('contextmenu',e=>e.preventDefault());
+  });
+}
+
+function updateBike(dt) {
+  const throttle=input.accelerate?1:0;
+  const brake=input.brake?1:0;
+  const drag=PHYSICS.rollingResistance;
+  speed+=throttle*PHYSICS.acceleration*dt;
+  speed-=brake*PHYSICS.braking*dt;
+  if(!throttle && !brake) speed-=drag*dt;
+  speed=THREE.MathUtils.clamp(speed,0,PHYSICS.maxSpeed);
+
+  const steerTarget=Number(input.right)-Number(input.left);
+  steering=THREE.MathUtils.damp(steering,steerTarget,PHYSICS.steeringResponse,dt);
+
+  // Modelo bicicleta: girar depende de la velocidad y del ángulo de dirección.
+  const steerAngle=steering*PHYSICS.maxSteerAngle;
+  const yawRate=(speed/PHYSICS.wheelbase)*Math.tan(steerAngle);
+  heading+=yawRate*dt;
+
+  const distance=speed*dt;
+  motorcycle.position.x+=Math.sin(heading)*distance;
+  motorcycle.position.z-=Math.cos(heading)*distance;
+  motorcycle.rotation.y=-heading;
+  motorcycle.rotation.z=-steerAngle*Math.min(speed/11,1)*PHYSICS.leanAngle;
+
+  // Las ruedas giran visualmente según la distancia recorrida.
+  for(const wheel of motorcycle.userData.wheels) wheel.rotation.x-=distance/.39;
+  speedLabel.textContent=String(Math.round(speed*3.6));
+}
+
+function updateCamera(dt) {
+  // Posición calculada desde el rumbo real: siempre detrás de la moto.
+  const followDistance=8.6;
+  const desired=new THREE.Vector3(
+    motorcycle.position.x-Math.sin(heading)*followDistance,
+    4.1+Math.min(speed*.035,1.0),
+    motorcycle.position.z+Math.cos(heading)*followDistance
+  );
+  // Cámara con amortiguación estable: sin saltos ni retraso excesivo en curvas.
+  const followBlend=1-Math.exp(-5.8*dt);
+  camera.position.lerp(desired,followBlend);
+
+  const lookAhead=4.5+Math.min(speed*.18,3.0);
+  const desiredLook=new THREE.Vector3(
+    motorcycle.position.x+Math.sin(heading)*lookAhead,
+    1.15,
+    motorcycle.position.z-Math.cos(heading)*lookAhead
+  );
+  cameraLook.lerp(desiredLook,1-Math.exp(-7.0*dt));
+  camera.lookAt(cameraLook);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.033);
+  updateBike(dt);
+  updateCamera(dt);
+  renderer.render(scene,camera);
+}
+function resize() {
+  if(!camera||!renderer)return;
+  camera.aspect=innerWidth/innerHeight;
+  camera.fov=innerWidth<700?74:68;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+}
+function start() {
+  try {
+    setupScene(); bindControls(); resize(); addEventListener('resize',resize);
+    loadingLabel.hidden=true; animate();
+  } catch(error) {
+    console.error(error); loadingLabel.hidden=true; errorLabel.hidden=false;
+    errorLabel.textContent='No se pudo iniciar el mundo 3D: '+error.message;
+  }
+}
+start();+paid.toLocaleString('es-CO'));
+        showToast('Regateó la tarifa. Recibiste 
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color('#a9c8d5');
+  scene.fog=new THREE.Fog('#a9c8d5',95,260);
+  camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,700);
+
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.12;
+  viewport.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight('#e7f4ff','#66764d',2.0));
+  const sun=new THREE.DirectionalLight('#fff0d2',2.8);
+  sun.position.set(-45,65,35); sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left=-90; sun.shadow.camera.right=90;
+  sun.shadow.camera.top=90; sun.shadow.camera.bottom=-90;
+  sun.shadow.normalBias=.04; scene.add(sun);
+
+  createNeighborhood();
+  motorcycle=createMotorcycle();
+  // Inicio sobre Calle 32, cerca del tramo que aparece al comienzo del recorrido del video.
+  motorcycle.position.set(-20,.02,82);
+  scene.add(motorcycle);
+  camera.position.set(-20,5,78);
+  cameraLook.set(-20,1.1,60);
+  clock=new THREE.Clock();
+}
+
+function setControl(control,pressed) {
+  if(!(control in input)) return;
+  input[control]=pressed;
+  document.querySelectorAll('[data-control="'+control+'"]').forEach(b=>b.classList.toggle('active',pressed));
+}
+function bindControls() {
+  const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'accelerate',KeyW:'accelerate',ArrowDown:'brake',KeyS:'brake'};
+  addEventListener('keydown',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,true);}});
+  addEventListener('keyup',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,false);}});
+  addEventListener('blur',()=>Object.keys(input).forEach(c=>setControl(c,false)));
+  document.querySelectorAll('[data-control]').forEach(button=>{
+    const c=button.dataset.control;
+    button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture?.(e.pointerId);setControl(c,true);});
+    const release=e=>{e.preventDefault();setControl(c,false);};
+    button.addEventListener('pointerup',release);
+    button.addEventListener('pointercancel',release);
+    button.addEventListener('lostpointercapture',()=>setControl(c,false));
+    button.addEventListener('contextmenu',e=>e.preventDefault());
+  });
+}
+
+function updateBike(dt) {
+  const throttle=input.accelerate?1:0;
+  const brake=input.brake?1:0;
+  const drag=PHYSICS.rollingResistance;
+  speed+=throttle*PHYSICS.acceleration*dt;
+  speed-=brake*PHYSICS.braking*dt;
+  if(!throttle && !brake) speed-=drag*dt;
+  speed=THREE.MathUtils.clamp(speed,0,PHYSICS.maxSpeed);
+
+  const steerTarget=Number(input.right)-Number(input.left);
+  steering=THREE.MathUtils.damp(steering,steerTarget,PHYSICS.steeringResponse,dt);
+
+  // Modelo bicicleta: girar depende de la velocidad y del ángulo de dirección.
+  const steerAngle=steering*PHYSICS.maxSteerAngle;
+  const yawRate=(speed/PHYSICS.wheelbase)*Math.tan(steerAngle);
+  heading+=yawRate*dt;
+
+  const distance=speed*dt;
+  motorcycle.position.x+=Math.sin(heading)*distance;
+  motorcycle.position.z-=Math.cos(heading)*distance;
+  motorcycle.rotation.y=-heading;
+  motorcycle.rotation.z=-steerAngle*Math.min(speed/11,1)*PHYSICS.leanAngle;
+
+  // Las ruedas giran visualmente según la distancia recorrida.
+  for(const wheel of motorcycle.userData.wheels) wheel.rotation.x-=distance/.39;
+  speedLabel.textContent=String(Math.round(speed*3.6));
+}
+
+function updateCamera(dt) {
+  // Posición calculada desde el rumbo real: siempre detrás de la moto.
+  const followDistance=8.6;
+  const desired=new THREE.Vector3(
+    motorcycle.position.x-Math.sin(heading)*followDistance,
+    4.1+Math.min(speed*.035,1.0),
+    motorcycle.position.z+Math.cos(heading)*followDistance
+  );
+  // Cámara con amortiguación estable: sin saltos ni retraso excesivo en curvas.
+  const followBlend=1-Math.exp(-5.8*dt);
+  camera.position.lerp(desired,followBlend);
+
+  const lookAhead=4.5+Math.min(speed*.18,3.0);
+  const desiredLook=new THREE.Vector3(
+    motorcycle.position.x+Math.sin(heading)*lookAhead,
+    1.15,
+    motorcycle.position.z-Math.cos(heading)*lookAhead
+  );
+  cameraLook.lerp(desiredLook,1-Math.exp(-7.0*dt));
+  camera.lookAt(cameraLook);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.033);
+  updateBike(dt);
+  updateCamera(dt);
+  renderer.render(scene,camera);
+}
+function resize() {
+  if(!camera||!renderer)return;
+  camera.aspect=innerWidth/innerHeight;
+  camera.fov=innerWidth<700?74:68;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+}
+function start() {
+  try {
+    setupScene(); bindControls(); resize(); addEventListener('resize',resize);
+    loadingLabel.hidden=true; animate();
+  } catch(error) {
+    console.error(error); loadingLabel.hidden=true; errorLabel.hidden=false;
+    errorLabel.textContent='No se pudo iniciar el mundo 3D: '+error.message;
+  }
+}
+start();+paid.toLocaleString('es-CO'));
+        finishMission();
+      } else {
+        mission.phase='chase'; mission.refused=true;
+        passenger=makePassenger(mission.dropoff.clone());
+        passenger.running=true;
+        updateMissionText('¡No quiere pagar!','Perseguí al pasajero para recuperar 
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color('#a9c8d5');
+  scene.fog=new THREE.Fog('#a9c8d5',95,260);
+  camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,700);
+
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.12;
+  viewport.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight('#e7f4ff','#66764d',2.0));
+  const sun=new THREE.DirectionalLight('#fff0d2',2.8);
+  sun.position.set(-45,65,35); sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left=-90; sun.shadow.camera.right=90;
+  sun.shadow.camera.top=90; sun.shadow.camera.bottom=-90;
+  sun.shadow.normalBias=.04; scene.add(sun);
+
+  createNeighborhood();
+  motorcycle=createMotorcycle();
+  // Inicio sobre Calle 32, cerca del tramo que aparece al comienzo del recorrido del video.
+  motorcycle.position.set(-20,.02,82);
+  scene.add(motorcycle);
+  camera.position.set(-20,5,78);
+  cameraLook.set(-20,1.1,60);
+  clock=new THREE.Clock();
+}
+
+function setControl(control,pressed) {
+  if(!(control in input)) return;
+  input[control]=pressed;
+  document.querySelectorAll('[data-control="'+control+'"]').forEach(b=>b.classList.toggle('active',pressed));
+}
+function bindControls() {
+  const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'accelerate',KeyW:'accelerate',ArrowDown:'brake',KeyS:'brake'};
+  addEventListener('keydown',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,true);}});
+  addEventListener('keyup',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,false);}});
+  addEventListener('blur',()=>Object.keys(input).forEach(c=>setControl(c,false)));
+  document.querySelectorAll('[data-control]').forEach(button=>{
+    const c=button.dataset.control;
+    button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture?.(e.pointerId);setControl(c,true);});
+    const release=e=>{e.preventDefault();setControl(c,false);};
+    button.addEventListener('pointerup',release);
+    button.addEventListener('pointercancel',release);
+    button.addEventListener('lostpointercapture',()=>setControl(c,false));
+    button.addEventListener('contextmenu',e=>e.preventDefault());
+  });
+}
+
+function updateBike(dt) {
+  const throttle=input.accelerate?1:0;
+  const brake=input.brake?1:0;
+  const drag=PHYSICS.rollingResistance;
+  speed+=throttle*PHYSICS.acceleration*dt;
+  speed-=brake*PHYSICS.braking*dt;
+  if(!throttle && !brake) speed-=drag*dt;
+  speed=THREE.MathUtils.clamp(speed,0,PHYSICS.maxSpeed);
+
+  const steerTarget=Number(input.right)-Number(input.left);
+  steering=THREE.MathUtils.damp(steering,steerTarget,PHYSICS.steeringResponse,dt);
+
+  // Modelo bicicleta: girar depende de la velocidad y del ángulo de dirección.
+  const steerAngle=steering*PHYSICS.maxSteerAngle;
+  const yawRate=(speed/PHYSICS.wheelbase)*Math.tan(steerAngle);
+  heading+=yawRate*dt;
+
+  const distance=speed*dt;
+  motorcycle.position.x+=Math.sin(heading)*distance;
+  motorcycle.position.z-=Math.cos(heading)*distance;
+  motorcycle.rotation.y=-heading;
+  motorcycle.rotation.z=-steerAngle*Math.min(speed/11,1)*PHYSICS.leanAngle;
+
+  // Las ruedas giran visualmente según la distancia recorrida.
+  for(const wheel of motorcycle.userData.wheels) wheel.rotation.x-=distance/.39;
+  speedLabel.textContent=String(Math.round(speed*3.6));
+}
+
+function updateCamera(dt) {
+  // Posición calculada desde el rumbo real: siempre detrás de la moto.
+  const followDistance=8.6;
+  const desired=new THREE.Vector3(
+    motorcycle.position.x-Math.sin(heading)*followDistance,
+    4.1+Math.min(speed*.035,1.0),
+    motorcycle.position.z+Math.cos(heading)*followDistance
+  );
+  // Cámara con amortiguación estable: sin saltos ni retraso excesivo en curvas.
+  const followBlend=1-Math.exp(-5.8*dt);
+  camera.position.lerp(desired,followBlend);
+
+  const lookAhead=4.5+Math.min(speed*.18,3.0);
+  const desiredLook=new THREE.Vector3(
+    motorcycle.position.x+Math.sin(heading)*lookAhead,
+    1.15,
+    motorcycle.position.z-Math.cos(heading)*lookAhead
+  );
+  cameraLook.lerp(desiredLook,1-Math.exp(-7.0*dt));
+  camera.lookAt(cameraLook);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.033);
+  updateBike(dt);
+  updateCamera(dt);
+  renderer.render(scene,camera);
+}
+function resize() {
+  if(!camera||!renderer)return;
+  camera.aspect=innerWidth/innerHeight;
+  camera.fov=innerWidth<700?74:68;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+}
+function start() {
+  try {
+    setupScene(); bindControls(); resize(); addEventListener('resize',resize);
+    loadingLabel.hidden=true; animate();
+  } catch(error) {
+    console.error(error); loadingLabel.hidden=true; errorLabel.hidden=false;
+    errorLabel.textContent='No se pudo iniciar el mundo 3D: '+error.message;
+  }
+}
+start();+mission.fare.toLocaleString('es-CO'));
+        showToast('¡Se está volando sin pagar! ¡Alcanzalo!');
+      }
+    }
+  } else if(mission.phase==='chase' && passenger) {
+    const away=new THREE.Vector3(motorcycle.position.x-passenger.person.position.x,0,motorcycle.position.z-passenger.person.position.z);
+    if(away.length()>0.01) {
+      away.normalize(); passenger.person.position.addScaledVector(away,-dt*2.6);
+      passenger.marker.position.copy(passenger.person.position); passenger.marker.position.y=2.4;
+    }
+    if(motorcycle.position.distanceTo(passenger.person.position)<2.8) {
+      scene.remove(passenger.person); scene.remove(passenger.marker); passenger=null;
+      mission.phase='done'; updateMissionText('¡Lo alcanzaste!','Recuperaste 
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color('#a9c8d5');
+  scene.fog=new THREE.Fog('#a9c8d5',95,260);
+  camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,700);
+
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.12;
+  viewport.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight('#e7f4ff','#66764d',2.0));
+  const sun=new THREE.DirectionalLight('#fff0d2',2.8);
+  sun.position.set(-45,65,35); sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left=-90; sun.shadow.camera.right=90;
+  sun.shadow.camera.top=90; sun.shadow.camera.bottom=-90;
+  sun.shadow.normalBias=.04; scene.add(sun);
+
+  createNeighborhood();
+  motorcycle=createMotorcycle();
+  // Inicio sobre Calle 32, cerca del tramo que aparece al comienzo del recorrido del video.
+  motorcycle.position.set(-20,.02,82);
+  scene.add(motorcycle);
+  camera.position.set(-20,5,78);
+  cameraLook.set(-20,1.1,60);
+  clock=new THREE.Clock();
+}
+
+function setControl(control,pressed) {
+  if(!(control in input)) return;
+  input[control]=pressed;
+  document.querySelectorAll('[data-control="'+control+'"]').forEach(b=>b.classList.toggle('active',pressed));
+}
+function bindControls() {
+  const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'accelerate',KeyW:'accelerate',ArrowDown:'brake',KeyS:'brake'};
+  addEventListener('keydown',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,true);}});
+  addEventListener('keyup',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,false);}});
+  addEventListener('blur',()=>Object.keys(input).forEach(c=>setControl(c,false)));
+  document.querySelectorAll('[data-control]').forEach(button=>{
+    const c=button.dataset.control;
+    button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture?.(e.pointerId);setControl(c,true);});
+    const release=e=>{e.preventDefault();setControl(c,false);};
+    button.addEventListener('pointerup',release);
+    button.addEventListener('pointercancel',release);
+    button.addEventListener('lostpointercapture',()=>setControl(c,false));
+    button.addEventListener('contextmenu',e=>e.preventDefault());
+  });
+}
+
+function updateBike(dt) {
+  const throttle=input.accelerate?1:0;
+  const brake=input.brake?1:0;
+  const drag=PHYSICS.rollingResistance;
+  speed+=throttle*PHYSICS.acceleration*dt;
+  speed-=brake*PHYSICS.braking*dt;
+  if(!throttle && !brake) speed-=drag*dt;
+  speed=THREE.MathUtils.clamp(speed,0,PHYSICS.maxSpeed);
+
+  const steerTarget=Number(input.right)-Number(input.left);
+  steering=THREE.MathUtils.damp(steering,steerTarget,PHYSICS.steeringResponse,dt);
+
+  // Modelo bicicleta: girar depende de la velocidad y del ángulo de dirección.
+  const steerAngle=steering*PHYSICS.maxSteerAngle;
+  const yawRate=(speed/PHYSICS.wheelbase)*Math.tan(steerAngle);
+  heading+=yawRate*dt;
+
+  const distance=speed*dt;
+  motorcycle.position.x+=Math.sin(heading)*distance;
+  motorcycle.position.z-=Math.cos(heading)*distance;
+  motorcycle.rotation.y=-heading;
+  motorcycle.rotation.z=-steerAngle*Math.min(speed/11,1)*PHYSICS.leanAngle;
+
+  // Las ruedas giran visualmente según la distancia recorrida.
+  for(const wheel of motorcycle.userData.wheels) wheel.rotation.x-=distance/.39;
+  speedLabel.textContent=String(Math.round(speed*3.6));
+}
+
+function updateCamera(dt) {
+  // Posición calculada desde el rumbo real: siempre detrás de la moto.
+  const followDistance=8.6;
+  const desired=new THREE.Vector3(
+    motorcycle.position.x-Math.sin(heading)*followDistance,
+    4.1+Math.min(speed*.035,1.0),
+    motorcycle.position.z+Math.cos(heading)*followDistance
+  );
+  // Cámara con amortiguación estable: sin saltos ni retraso excesivo en curvas.
+  const followBlend=1-Math.exp(-5.8*dt);
+  camera.position.lerp(desired,followBlend);
+
+  const lookAhead=4.5+Math.min(speed*.18,3.0);
+  const desiredLook=new THREE.Vector3(
+    motorcycle.position.x+Math.sin(heading)*lookAhead,
+    1.15,
+    motorcycle.position.z-Math.cos(heading)*lookAhead
+  );
+  cameraLook.lerp(desiredLook,1-Math.exp(-7.0*dt));
+  camera.lookAt(cameraLook);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.033);
+  updateBike(dt);
+  updateCamera(dt);
+  renderer.render(scene,camera);
+}
+function resize() {
+  if(!camera||!renderer)return;
+  camera.aspect=innerWidth/innerHeight;
+  camera.fov=innerWidth<700?74:68;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+}
+function start() {
+  try {
+    setupScene(); bindControls(); resize(); addEventListener('resize',resize);
+    loadingLabel.hidden=true; animate();
+  } catch(error) {
+    console.error(error); loadingLabel.hidden=true; errorLabel.hidden=false;
+    errorLabel.textContent='No se pudo iniciar el mundo 3D: '+error.message;
+  }
+}
+start();+mission.fare.toLocaleString('es-CO'));
+      showToast('¡Cobro recuperado! +
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color('#a9c8d5');
+  scene.fog=new THREE.Fog('#a9c8d5',95,260);
+  camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,700);
+
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.12;
+  viewport.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight('#e7f4ff','#66764d',2.0));
+  const sun=new THREE.DirectionalLight('#fff0d2',2.8);
+  sun.position.set(-45,65,35); sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left=-90; sun.shadow.camera.right=90;
+  sun.shadow.camera.top=90; sun.shadow.camera.bottom=-90;
+  sun.shadow.normalBias=.04; scene.add(sun);
+
+  createNeighborhood();
+  motorcycle=createMotorcycle();
+  // Inicio sobre Calle 32, cerca del tramo que aparece al comienzo del recorrido del video.
+  motorcycle.position.set(-20,.02,82);
+  scene.add(motorcycle);
+  camera.position.set(-20,5,78);
+  cameraLook.set(-20,1.1,60);
+  clock=new THREE.Clock();
+}
+
+function setControl(control,pressed) {
+  if(!(control in input)) return;
+  input[control]=pressed;
+  document.querySelectorAll('[data-control="'+control+'"]').forEach(b=>b.classList.toggle('active',pressed));
+}
+function bindControls() {
+  const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'accelerate',KeyW:'accelerate',ArrowDown:'brake',KeyS:'brake'};
+  addEventListener('keydown',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,true);}});
+  addEventListener('keyup',e=>{const c=map[e.code];if(c){e.preventDefault();setControl(c,false);}});
+  addEventListener('blur',()=>Object.keys(input).forEach(c=>setControl(c,false)));
+  document.querySelectorAll('[data-control]').forEach(button=>{
+    const c=button.dataset.control;
+    button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture?.(e.pointerId);setControl(c,true);});
+    const release=e=>{e.preventDefault();setControl(c,false);};
+    button.addEventListener('pointerup',release);
+    button.addEventListener('pointercancel',release);
+    button.addEventListener('lostpointercapture',()=>setControl(c,false));
+    button.addEventListener('contextmenu',e=>e.preventDefault());
+  });
+}
+
+function updateBike(dt) {
+  const throttle=input.accelerate?1:0;
+  const brake=input.brake?1:0;
+  const drag=PHYSICS.rollingResistance;
+  speed+=throttle*PHYSICS.acceleration*dt;
+  speed-=brake*PHYSICS.braking*dt;
+  if(!throttle && !brake) speed-=drag*dt;
+  speed=THREE.MathUtils.clamp(speed,0,PHYSICS.maxSpeed);
+
+  const steerTarget=Number(input.right)-Number(input.left);
+  steering=THREE.MathUtils.damp(steering,steerTarget,PHYSICS.steeringResponse,dt);
+
+  // Modelo bicicleta: girar depende de la velocidad y del ángulo de dirección.
+  const steerAngle=steering*PHYSICS.maxSteerAngle;
+  const yawRate=(speed/PHYSICS.wheelbase)*Math.tan(steerAngle);
+  heading+=yawRate*dt;
+
+  const distance=speed*dt;
+  motorcycle.position.x+=Math.sin(heading)*distance;
+  motorcycle.position.z-=Math.cos(heading)*distance;
+  motorcycle.rotation.y=-heading;
+  motorcycle.rotation.z=-steerAngle*Math.min(speed/11,1)*PHYSICS.leanAngle;
+
+  // Las ruedas giran visualmente según la distancia recorrida.
+  for(const wheel of motorcycle.userData.wheels) wheel.rotation.x-=distance/.39;
+  speedLabel.textContent=String(Math.round(speed*3.6));
+}
+
+function updateCamera(dt) {
+  // Posición calculada desde el rumbo real: siempre detrás de la moto.
+  const followDistance=8.6;
+  const desired=new THREE.Vector3(
+    motorcycle.position.x-Math.sin(heading)*followDistance,
+    4.1+Math.min(speed*.035,1.0),
+    motorcycle.position.z+Math.cos(heading)*followDistance
+  );
+  // Cámara con amortiguación estable: sin saltos ni retraso excesivo en curvas.
+  const followBlend=1-Math.exp(-5.8*dt);
+  camera.position.lerp(desired,followBlend);
+
+  const lookAhead=4.5+Math.min(speed*.18,3.0);
+  const desiredLook=new THREE.Vector3(
+    motorcycle.position.x+Math.sin(heading)*lookAhead,
+    1.15,
+    motorcycle.position.z-Math.cos(heading)*lookAhead
+  );
+  cameraLook.lerp(desiredLook,1-Math.exp(-7.0*dt));
+  camera.lookAt(cameraLook);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.033);
+  updateBike(dt);
+  updateCamera(dt);
+  renderer.render(scene,camera);
+}
+function resize() {
+  if(!camera||!renderer)return;
+  camera.aspect=innerWidth/innerHeight;
+  camera.fov=innerWidth<700?74:68;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+}
+function start() {
+  try {
+    setupScene(); bindControls(); resize(); addEventListener('resize',resize);
+    loadingLabel.hidden=true; animate();
+  } catch(error) {
+    console.error(error); loadingLabel.hidden=true; errorLabel.hidden=false;
+    errorLabel.textContent='No se pudo iniciar el mundo 3D: '+error.message;
+  }
+}
+start();+mission.fare.toLocaleString('es-CO'));
+      finishMission();
+    }
+  }
+}
+function finishMission() {
+  if(callButton)callButton.disabled=false;
+  if(destinationMarker){scene.remove(destinationMarker);destinationMarker=null;}
+  if(passenger){scene.remove(passenger.person);scene.remove(passenger.marker);passenger=null;}
+  setTimeout(()=>{if(mission&&mission.phase==='done')mission=null;},2500);
 }
 
 function setupScene() {
