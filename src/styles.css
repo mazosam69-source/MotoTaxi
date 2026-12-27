@@ -1,0 +1,89 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+
+:root {
+  font-family: Inter, system-ui, sans-serif;
+  color: #f7f8fa;
+  background: #101820;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { overscroll-behavior: none; }
+button { font: inherit; }
+#game, #viewport { position: fixed; inset: 0; width: 100%; height: 100%; }
+#viewport { z-index: 0; }
+#viewport canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+.hud {
+  position: absolute; z-index: 2; top: 0; left: 0; right: 0;
+  display: flex; align-items: flex-start; justify-content: space-between;
+  padding: 22px 26px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(8,15,20,.68), transparent);
+}
+.brand { display: flex; align-items: center; gap: 11px; }
+.brand-mark {
+  display: grid; place-items: center; width: 43px; height: 43px; border-radius: 12px;
+  color: #10202a; background: #f5b942; font: 800 17px 'Barlow Condensed', sans-serif;
+}
+.brand strong { display: block; font: 800 20px 'Barlow Condensed', sans-serif; letter-spacing: 1.8px; }
+.brand small { display: block; margin-top: 2px; color: #d1d9df; font-size: 9px; letter-spacing: 1.35px; }
+.speed-card {
+  min-width: 116px; padding: 10px 15px; border: 1px solid rgba(255,255,255,.16);
+  border-radius: 12px; background: rgba(13,24,31,.72); backdrop-filter: blur(10px);
+}
+.hud-label { color: #aebbc4; font-size: 9px; letter-spacing: 1.5px; font-weight: 700; }
+.speed-card strong { font: 700 31px 'Barlow Condensed', sans-serif; }
+.speed-card span:last-child { color: #c2ccd2; font-size: 11px; }
+
+.mission-card {
+  position: absolute; z-index: 2; top: 91px; left: 26px; display: flex; gap: 10px;
+  align-items: center; padding: 10px 14px; border: 1px solid rgba(255,255,255,.13);
+  border-radius: 11px; background: rgba(13,24,31,.68); backdrop-filter: blur(8px);
+}
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: #68d391; box-shadow: 0 0 12px #68d391; }
+.mission-card strong, .mission-card small { display: block; }
+.mission-card strong { font-size: 11px; }
+.mission-card small { margin-top: 3px; color: #aebbc4; font-size: 10px; }
+
+.help-tip {
+  position: absolute; z-index: 2; bottom: 22px; left: 24px; display: grid; gap: 5px;
+  padding: 13px 16px; border: 1px solid rgba(255,255,255,.13); border-radius: 12px;
+  color: #c9d2d8; background: rgba(13,24,31,.7); backdrop-filter: blur(8px); font-size: 10px;
+}
+.help-tip strong { margin-bottom: 2px; color: white; font-size: 11px; }
+
+.mobile-controls { display: none; position: absolute; z-index: 3; left: 0; right: 0; bottom: 22px; padding: 0 18px; justify-content: space-between; align-items: end; }
+.steering, .pedals { display: flex; gap: 10px; align-items: center; }
+.control-btn {
+  width: 58px; height: 58px; border: 1px solid rgba(255,255,255,.25); border-radius: 17px;
+  color: white; background: rgba(12,22,29,.76); backdrop-filter: blur(8px);
+  font-weight: 800; font-size: 18px; touch-action: none; user-select: none;
+}
+.control-btn:active, .control-btn.active { transform: scale(.96); background: rgba(245,185,66,.9); color: #17232a; }
+.control-btn.brake, .control-btn.accelerate { width: 76px; height: 64px; font-size: 9px; letter-spacing: .6px; }
+.control-btn.accelerate { color: #17232a; background: #f5b942; border-color: #f5b942; }
+
+.loading, .error-message {
+  position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  padding: 12px 18px; border-radius: 10px; background: rgba(10,18,24,.86); font-size: 12px;
+}
+.error-message { max-width: min(90vw, 520px); color: #ffd1d1; line-height: 1.5; }
+
+@media (pointer: coarse), (max-width: 760px) {
+  .hud { padding: 15px; }
+  .brand-mark { width: 38px; height: 38px; }
+  .brand strong { font-size: 17px; }
+  .brand small { font-size: 7px; }
+  .speed-card { min-width: 94px; padding: 7px 11px; }
+  .speed-card strong { font-size: 27px; }
+  .mission-card { top: 77px; left: 15px; }
+  .help-tip { display: none; }
+  .mobile-controls { display: flex; }
+}
+@media (max-height: 500px) {
+  .mobile-controls { bottom: 10px; }
+  .control-btn { width: 50px; height: 50px; }
+  .control-btn.brake, .control-btn.accelerate { height: 54px; }
+}
