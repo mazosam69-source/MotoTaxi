@@ -5,7 +5,7 @@ Prototipo de videojuego web 3D de conducción ambientado en Puerto Boyacá.
 ## Versión 0.3 — Guayacanes y conducción revisada
 
 ### Conducción
-- Velocidad máxima configurable en `PHYSICS.maxSpeed` (18 m/s = 64,8 km/h).
+- Velocidad máxima configurable en `PHYSICS.maxSpeed` (14 m/s = 50,4 km/h).
 - Aceleración, frenado y resistencia progresivos.
 - Giro calculado con un modelo de bicicleta: la moto cambia su rumbo según velocidad, distancia entre ejes y ángulo de dirección.
 - Inclinación visual de la moto en las curvas.
