@@ -2,49 +2,35 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#101820" />
-  <meta name="description" content="MotoTaxi Puerto Boyacá: prototipo 3D del barrio Guayacanes." />
+  <meta name="description" content="MotoTaxi Puerto Boyacá: videojuego 3D de mototaxi en el barrio Guayacanes." />
   <title>MotoTaxi Puerto Boyacá — Guayacanes</title>
   <link rel="stylesheet" href="./src/styles.css" />
   <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
-      }
-    }
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
   </script>
 </head>
 <body>
   <main id="game">
     <div id="viewport" aria-label="Escenario 3D del barrio Guayacanes"></div>
-
     <header class="hud">
       <div class="brand">
         <span class="brand-mark">MT</span>
-        <div>
-          <strong>MOTOTAXI</strong>
-          <small>PUERTO BOYACÁ · PROTOTIPO 0.3</small>
-        </div>
+        <div><strong>MOTOTAXI</strong><small>PUERTO BOYACÁ · MISIÓN GUAYACANES</small></div>
       </div>
-      <div class="speed-card">
-        <span class="hud-label">VELOCIDAD</span>
-        <div><strong id="speed">0</strong><span> km/h</span></div>
+      <div class="hud-right">
+        <div class="speed-card"><span class="hud-label">VELOCIDAD</span><div><strong id="speed">0</strong><span> km/h</span></div></div>
+        <div class="fare-card"><span class="hud-label">GANANCIAS</span><strong id="fare">$0</strong></div>
       </div>
     </header>
-
     <section class="mission-card">
       <span class="status-dot"></span>
-      <div><strong>Barrio Guayacanes</strong><small>Conducción y cámara revisadas</small></div>
+      <div><strong id="mission-text">Barrio Guayacanes</strong><small id="mission-status">Manej़á por el barrio y buscá pasajeros</small></div>
     </section>
-
     <div class="help-tip" id="help-tip">
-      <strong>¿Cómo manejar?</strong>
-      <span>↑ / W acelerar</span>
-      <span>↓ / S frenar</span>
-      <span>← → / A D girar</span>
+      <strong>CONTROLES</strong><span>↑ / W acelerar</span><span>↓ / S frenar</span><span>← → / A D girar</span>
     </div>
-
     <div class="mobile-controls" aria-label="Controles táctiles">
       <div class="steering">
         <button class="control-btn" data-control="left" aria-label="Girar a la izquierda">◀</button>
@@ -55,7 +41,8 @@
         <button class="control-btn accelerate" data-control="accelerate">ACELERAR</button>
       </div>
     </div>
-
+    <button id="call-moto" class="call-moto"><span>📣</span><span><strong>MOTO, MOTO</strong><small>Buscar carrera</small></span></button>
+    <div id="toast" class="toast" hidden></div>
     <div class="loading" id="loading">Preparando Guayacanes...</div>
     <div class="error-message" id="error-message" hidden></div>
   </main>
