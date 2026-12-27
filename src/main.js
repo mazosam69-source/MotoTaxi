@@ -172,7 +172,7 @@ function createNeighborhood(){
   for(let gx=0;gx<grid.length-1;gx++){
     for(let gz=0;gz<grid.length-1;gz++){
       const cx=(grid[gx]+grid[gx+1])/2, cz=(grid[gz]+grid[gz+1])/2;
-      const isGuayacanesPark=(gx===2&&gz===1);
+      const isGuayacanesPark=(gx===1&&gz===1);
       const isEnamoradosPark=(gx===3&&gz===3);
       if(isGuayacanesPark||isEnamoradosPark) continue;
       createBuilding(cx-7,cz-7,index++);
