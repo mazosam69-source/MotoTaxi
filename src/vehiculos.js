@@ -261,14 +261,14 @@ function crearVehiculoBasico(color) {
 }
 
 // Motociclista con casco y chaqueta amarilla de mototaxi.
-function crearMotociclista(meta) {
+function crearMotociclista(meta,look={}) {
   const m = meta.montura || {};
   const asiento = m.asiento || [0.81, 0.33];
   const manillar = m.manillar || [1.02, -0.25, 0.23];
   const pies = m.pies || [0.275, 0.28, 0.145];
   const r = new THREE.Group();
-  const chaqueta = material('#e8b13a', 0.8), pantalon = material('#2c3646', 0.9), piel = material('#9c6b4b', 0.85);
-  const casco = material('#ecebe6', 0.3, 0.1), oscuro = material('#1d2228', 0.5, 0.2), bota = material('#191c20', 0.8);
+  const chaqueta=material(look.shirt||'#e8b13a',0.8),pantalon=material(look.pants||'#2c3646',0.9),piel=material('#9c6b4b',0.85);
+  const casco=material(look.helmet||'#ecebe6',0.3,0.1),oscuro=material('#1d2228',0.5,0.2),bota=material(look.shoes||'#191c20',0.8);
 
   // Cadera y torso inclinados hacia el manillar.
   addCylinder(r, 0.19, 0.21, 0.3, [0, asiento[0] + 0.16, asiento[1]], pantalon, [0, 0, 0], 10);
@@ -298,10 +298,24 @@ function crearMotociclista(meta) {
   addCylinder(r, 0.07, 0.075, 0.12, cuello, piel, [0, 0, 0], 8);
   const cabeza = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), piel);
   cabeza.position.set(0, hombroY + 0.22, hombroZ - 0.07); cabeza.castShadow = true; r.add(cabeza);
-  const cascoMalla = new THREE.Mesh(new THREE.SphereGeometry(0.185, 16, 12), casco);
-  cascoMalla.scale.set(1, 0.9, 1.06); cascoMalla.position.set(0, hombroY + 0.26, hombroZ - 0.08); cascoMalla.castShadow = true; r.add(cascoMalla);
-  addBox(r, [0.25, 0.09, 0.06], [0, hombroY + 0.24, hombroZ - 0.23], oscuro);
-  addBox(r, [0.05, 0.05, 0.3], [0, hombroY + 0.43, hombroZ - 0.06], material('#d8452f', 0.5));
+  const cabezaY=hombroY+0.26,cabezaZ=hombroZ-0.08,tipoCasco=look.helmetType||'integral';
+  if(tipoCasco!=='none'){
+   const cascoMalla=new THREE.Mesh(new THREE.SphereGeometry(0.185,16,12),casco);cascoMalla.scale.set(1,tipoCasco==='open'?0.72:0.9,1.06);cascoMalla.position.set(0,cabezaY,cabezaZ);cascoMalla.castShadow=true;r.add(cascoMalla);
+   if(tipoCasco!=='open')addBox(r,[0.25,0.09,0.06],[0,cabezaY-0.02,cabezaZ-0.16],oscuro);
+   if(tipoCasco==='modular')addBox(r,[0.27,0.12,0.16],[0,cabezaY-0.08,cabezaZ-0.17],casco);
+  }else if(look.cap&&look.cap!=='none'){
+   const colorGorra=look.cap==='black'?'#25272c':look.cap==='red'?'#b73536':look.cap==='blue'?'#2454a4':'#c4b28e',gorra=material(colorGorra,0.85);
+   const copa=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,8,0,Math.PI*2,0,Math.PI/2),gorra);copa.position.set(0,cabezaY+0.07,cabezaZ);r.add(copa);addBox(r,[0.25,0.035,0.13],[0,cabezaY+0.015,cabezaZ-0.14],gorra);
+  }
+  if(look.glasses&&look.glasses!=='none'&&tipoCasco!=='integral'&&tipoCasco!=='modular'){
+   const colorLente=look.glasses==='silver'?'#aeb7bd':look.glasses==='blue'?'#315d91':look.glasses==='clear'?'#b9cbd1':'#25272c',lentes=material(colorLente,0.22,0.25);
+   addBox(r,[0.12,0.065,0.035],[-0.075,cabezaY+0.015,cabezaZ-0.145],lentes);addBox(r,[0.12,0.065,0.035],[0.075,cabezaY+0.015,cabezaZ-0.145],lentes);addBox(r,[0.045,0.025,0.035],[0,cabezaY+0.015,cabezaZ-0.15],oscuro);
+  }
+  if(look.bag&&look.bag!=='none'){
+   const colorBolso=look.bag==='sport'?'#a83232':look.bag==='olive'?'#596b4c':look.bag==='crossbody'?'#46515c':'#25272c',bolso=material(colorBolso,0.88);
+   addBox(r,look.bag==='crossbody'?[0.3,0.32,0.13]:[0.34,0.42,0.18],[0,asiento[0]+0.38,asiento[1]+0.18],bolso);
+   if(look.bag==='crossbody')addRod(r,[-0.2,asiento[0]+0.65,asiento[1]-0.12],[0.2,asiento[0]+0.22,asiento[1]+0.2],0.025,oscuro);
+  }
   return r;
 }
 
@@ -327,7 +341,7 @@ function separarRuedas(g, radio, zFrente, zAtras) {
   });
 }
 
-export function crearMotoJugador() {
+export function crearMotoJugador(look={}) {
   const meta = indice?.fz;
   if (!meta || !piezasFz) return crearMotoBasica();
   try {
@@ -346,7 +360,7 @@ export function crearMotoJugador() {
       malla.castShadow = true; malla.name = 'moto_' + pieza;
       grupo.add(malla);
     }
-    grupo.add(crearMotociclista(meta));
+    grupo.add(crearMotociclista(meta,look));
     grupo.userData = { ruedas, clave: 'fz' };
     grupo.name = 'MotoTaxiJugador';
     return grupo;
@@ -357,15 +371,15 @@ export function crearMotoJugador() {
 }
 
 // Moto de respaldo con geometrías primitivas (si falla la carga de mallas).
-export function crearMotoCatalogo(modelo) {
-  const moto = modelo.id === 'fz' && piezasFz ? crearMotoJugador() : crearMotoBasica(modelo);
+export function crearMotoCatalogo(modelo,look={}) {
+  const moto=modelo.id==='fz'&&piezasFz?crearMotoJugador(look):crearMotoBasica(modelo,look);
   moto.userData.clave = modelo.id;
   moto.userData.nombre = modelo.name;
   moto.name = 'MotoTaxi_' + modelo.id;
   return moto;
 }
 
-export function crearMotoBasica(modelo = {}) {
+export function crearMotoBasica(modelo = {},look={}) {
   const color = modelo.color || '#bd2929';
   const acento = modelo.accent || '#343b40';
   const g = new THREE.Group(), rubber = material('#17191c', 0.9), metal = material('#aeb7bd', 0.32, 0.75);
@@ -391,7 +405,7 @@ export function crearMotoBasica(modelo = {}) {
   addCylinder(g, 0.17, 0.17, 0.13, [0, 1.16, -1.24], material('#fff0c0', 0.2), [Math.PI / 2, 0, 0]);
   addRod(g, [0, 1.28, -0.8], [0, 1.48, -0.8], 0.045, metal);
   addRod(g, [-0.52, 1.48, -0.8], [0.52, 1.48, -0.8], 0.045, dark);
-  g.add(crearMotociclista({}));
+  g.add(crearMotociclista({},look));
   g.userData = { ruedas, clave: modelo.id || 'basica', nombre: modelo.name || 'Moto básica' };
   g.name = 'MotoTaxiJugador';
   return g;

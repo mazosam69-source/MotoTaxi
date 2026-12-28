@@ -39,9 +39,18 @@
       <div class="garage-content">
         <div class="garage-intro"><span>GARAGE / CONCESIONARIO</span><p>Escogé con cuál querés salir a recorrer la ciudad. Por ahora todas están disponibles para probar.</p></div>
         <div id="motorcycle-grid" class="motorcycle-grid"></div>
+        <section class="customizer" id="customizer" hidden aria-label="Personalización del motociclista">
+          <div class="customizer-heading"><div><span>VESTUARIO / ESTILO URBANO</span><h3>ARMÁ TU PINTA</h3><p>Combiná prendas y accesorios para salir a rodar por Puerto Boyacá.</p></div><span class="customizer-count">7 CATEGORÍAS</span></div>
+          <div class="outfit-grid">
+            <label>CAMISA / CHAQUETA<select id="outfit-shirt"></select></label><label>PANTALÓN<select id="outfit-pants"></select></label>
+            <label>ZAPATOS<select id="outfit-shoes"></select></label><label>CASCO<select id="outfit-helmet"></select></label>
+            <label>GAFAS<select id="outfit-glasses"></select></label><label>GORRA<select id="outfit-cap"></select></label>
+            <label>BOLSO / MORRAL<select id="outfit-bag"></select></label>
+          </div><p class="customizer-note">Las gafas y gorras se muestran cuando el tipo de casco lo permite.</p>
+        </section>
         <footer class="garage-footer">
           <div class="selected-bike-info"><small>MOTO SELECCIONADA</small><strong id="selected-bike-name">Yamaha FZ 2.0</strong><span id="selected-bike-price">Precio por definir · Disponible para probar</span></div>
-          <button id="ride-bike" class="ride-bike" type="button">SALIR A LA CALLE <b>→</b></button>
+          <div class="garage-actions"><button id="customize-player" class="customize-player" type="button" aria-expanded="false">👕 PERSONALIZAR JUGADOR</button><button id="ride-bike" class="ride-bike" type="button">SALIR A LA CALLE <b>→</b></button></div>
         </footer>
       </div>
     </section>

@@ -155,3 +155,14 @@ button{font:inherit}
 .camera-hint{position:absolute;z-index:4;top:18px;left:50%;transform:translateX(-50%);padding:8px 13px;border:1px solid #ffffff24;border-radius:30px;background:#101b20b8;color:#f5d58e;font-size:9px;font-weight:800;letter-spacing:1px;pointer-events:none;white-space:nowrap;backdrop-filter:blur(8px);text-shadow:0 1px 3px #000;transition:opacity .5s}
 .camera-hint.hidden{opacity:0}
 @media(max-width:640px){.camera-hint{top:12px;font-size:8px;padding:7px 10px;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}}
+
+/* Personalización del motociclista */
+.customizer{margin:18px 0 20px;padding:20px;border:1px solid #f5c45f55;border-radius:16px;background:linear-gradient(145deg,#f5c45f12,#ffffff06)}.customizer[hidden]{display:none}
+.customizer-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:16px}.customizer-heading>div>span{color:#f5c45f;font-size:9px;font-weight:800;letter-spacing:1.7px}
+.customizer-heading h3{margin:4px 0;font:800 28px 'Barlow Condensed',sans-serif;letter-spacing:1px}.customizer-heading p{margin:0;color:#bdc9c3;font-size:11px;line-height:1.5}
+.customizer-count{padding:7px 9px;border:1px solid #ffffff25;border-radius:8px;color:#cbd4ce;font-size:8px;font-weight:800;letter-spacing:1px;white-space:nowrap}
+.outfit-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.outfit-grid label{display:grid;gap:7px;color:#cbd4ce;font-size:9px;font-weight:800;letter-spacing:.8px}
+.outfit-grid select{width:100%;min-width:0;padding:11px 10px;border:1px solid #ffffff28;border-radius:9px;color:#f7f4ec;background:#172329;font:600 11px Inter,sans-serif;outline:none}.outfit-grid select:focus{border-color:#f5c45f}
+.customizer-note{margin:13px 0 0;color:#9eaaa3;font-size:9px;line-height:1.5}.garage-actions{display:flex;align-items:center;gap:10px}
+.customize-player{padding:13px 15px;border:1px solid #f5c45f88;border-radius:9px;color:#f5c45f;background:#f5c45f12;font-size:9px;font-weight:900;letter-spacing:.8px;cursor:pointer}.customize-player:hover{background:#f5c45f24}
+@media(max-width:760px){.outfit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.customizer{padding:15px}.customizer-heading h3{font-size:24px}.garage-actions{width:100%;flex-direction:column}.garage-actions button{width:100%}.customizer-count{font-size:7px}.garage-footer{align-items:stretch;gap:14px;flex-direction:column}}

@@ -19,6 +19,33 @@ const motorcycleGrid = $('#motorcycle-grid');
 const selectedBikeName = $('#selected-bike-name');
 const selectedBikePrice = $('#selected-bike-price');
 const rideBikeButton = $('#ride-bike');
+const customizeButton = $('#customize-player');
+const customizerPanel = $('#customizer');
+const LOOK_OPTIONS = {
+ shirt:[['negra','Negra oversize','#25272c'],['blanca','Blanca básica','#e8e8e4'],['gris','Gris jaspeada','#777d83'],['azul','Azul rey','#2454a4'],['roja','Roja urbana','#b73536'],['verde','Verde oliva','#596b4c'],['beige','Beige / arena','#c4b28e'],['hoodie','Hoodie morado','#694b83'],['chaqueta','Chaqueta negra','#30343b'],['denim','Chaqueta denim','#41617c'],['amarilla','Amarilla','#d6a72f'],['vinotinto','Vinotinto','#713342']],
+ pants:[['cargo','Cargo negro','#292c32'],['jean','Jean azul clásico','#345477'],['claro','Jean claro','#8c9ba8'],['gris','Jogger gris','#777d83'],['beige','Cargo beige','#b9a783'],['verde','Cargo verde oliva','#59634a'],['negro','Jean negro','#202226'],['azul','Azul oscuro','#253b5b']],
+ shoes:[['negro','Tenis negros','#202226'],['blanco','Tenis blancos','#e7e7e3'],['rojo','Tenis rojos','#a93232'],['azul','Tenis azul marino','#253e68'],['bota','Botas urbanas','#554437'],['gris','Tenis grises','#777d83'],['verde','Tenis verde oliva','#596b4c']],
+ helmet:[['integral','Integral negro','#25272c'],['blanco','Integral blanco','#e8e8e4'],['rojo','Integral rojo','#b73536'],['azul','Integral azul','#2454a4'],['grafito','Integral grafito','#555b62'],['modular','Modular amarillo','#d6a72f'],['abierto','Abierto blanco','#e8e8e4'],['none','Sin casco (solo personalización)','#000000']],
+ glasses:[['none','Sin gafas','#000000'],['black','Negras deportivas','#25272c'],['silver','Aviador plateadas','#aeb7bd'],['blue','Lentes azules','#315d91'],['clear','Transparentes','#b9cbd1']],
+ cap:[['none','Sin gorra','#000000'],['black','Gorra negra','#25272c'],['red','Gorra roja','#b73536'],['blue','Gorra azul','#2454a4'],['beige','Gorra beige','#c4b28e']],
+ bag:[['none','Sin bolso','#000000'],['backpack','Morral negro','#25272c'],['crossbody','Riñonera cruzada','#46515c'],['sport','Morral deportivo rojo','#a83232'],['olive','Morral verde oliva','#596b4c']]
+};
+let playerLook={shirt:'#d6a72f',pants:'#292c32',shoes:'#202226',helmet:'#e8e8e4',helmetType:'integral',glasses:'none',cap:'none',bag:'none'};
+function renderOutfitControls(){
+ for(const [category,options] of Object.entries(LOOK_OPTIONS)){
+  const select=$('#outfit-'+category);
+  select.innerHTML=options.map(([id,label,color])=>`<option value="${id}" data-color="${color}">${label}</option>`).join('');
+  select.addEventListener('change',()=>{
+   const option=select.selectedOptions[0],value=select.value;
+   if(['shirt','pants','shoes'].includes(category))playerLook[category]=option.dataset.color;
+   else if(category==='helmet'){playerLook.helmetType=value==='modular'?'modular':value==='abierto'?'open':value==='none'?'none':'integral';playerLook.helmet=option.dataset.color;}
+   else playerLook[category]=value;
+  });
+ }
+ $('#outfit-shirt').value='amarilla';$('#outfit-pants').value='cargo';$('#outfit-shoes').value='negro';
+ $('#outfit-helmet').value='blanco';$('#outfit-glasses').value='none';$('#outfit-cap').value='none';$('#outfit-bag').value='none';
+}
+renderOutfitControls();
 const missionLabel = $('#mission-text');
 const missionStatus = $('#mission-status');
 const callButton = $('#call-moto');
@@ -165,7 +192,13 @@ function renderGarage() {
   selectedBikeName.textContent = motoSeleccionada.name;
   selectedBikePrice.textContent = 'Precio por definir · Disponible para probar';
 }
-$('#garage-back').addEventListener('click', () => {
+customizeButton.addEventListener('click',()=>{
+ customizerPanel.hidden=!customizerPanel.hidden;
+ customizeButton.setAttribute('aria-expanded',String(!customizerPanel.hidden));
+ customizeButton.textContent=customizerPanel.hidden?'👕 PERSONALIZAR JUGADOR':'✕ CERRAR PERSONALIZACIÓN';
+ if(!customizerPanel.hidden)customizerPanel.scrollIntoView({behavior:'smooth',block:'nearest'});
+});
+$('#garage-back').addEventListener('click',()=>{
   garageScreen.hidden = true;
   welcomeScreen.hidden = false;
 });
@@ -173,12 +206,13 @@ rideBikeButton.addEventListener('click', () => {
   if (!bike || !debug.listo) return;
   const position = bike.position.clone();
   scene.remove(bike);
-  bike = crearMotoCatalogo(motoSeleccionada);
+  bike = crearMotoCatalogo(motoSeleccionada,playerLook);
   bike.position.copy(position);
   bike.rotation.y = -heading;
   scene.add(bike);
   speed = 0;
   garageScreen.hidden = true;
+  customizerPanel.hidden=true;customizeButton.setAttribute('aria-expanded','false');customizeButton.textContent='👕 PERSONALIZAR JUGADOR';
   toast('¡' + motoSeleccionada.name + ' lista! A rodar por Puerto Boyacá.');
 });
 
