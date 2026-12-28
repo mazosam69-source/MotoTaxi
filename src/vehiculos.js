@@ -266,7 +266,7 @@ function crearMotociclista(meta,look={}) {
   const asiento = m.asiento || [0.81, 0.33];
   const manillar = m.manillar || [1.02, -0.25, 0.23];
   const pies = m.pies || [0.275, 0.28, 0.145];
-  const r = new THREE.Group();
+  const r = new THREE.Group();r.name='motociclista';r.userData.motociclista=true;
   const chaqueta=material(look.shirt||'#e8b13a',0.8),pantalon=material(look.pants||'#2c3646',0.9),piel=material('#9c6b4b',0.85);
   const casco=material(look.helmet||'#ecebe6',0.3,0.1),oscuro=material('#1d2228',0.5,0.2),bota=material(look.shoes||'#191c20',0.8);
 
@@ -307,7 +307,7 @@ function crearMotociclista(meta,look={}) {
    const colorGorra=look.cap==='black'?'#25272c':look.cap==='red'?'#b73536':look.cap==='blue'?'#2454a4':'#c4b28e',gorra=material(colorGorra,0.85);
    const copa=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,8,0,Math.PI*2,0,Math.PI/2),gorra);copa.position.set(0,cabezaY+0.07,cabezaZ);r.add(copa);addBox(r,[0.25,0.035,0.13],[0,cabezaY+0.015,cabezaZ-0.14],gorra);
   }
-  if(look.glasses&&look.glasses!=='none'&&tipoCasco!=='integral'&&tipoCasco!=='modular'){
+  if(look.glasses&&look.glasses!=='none'){
    const colorLente=look.glasses==='silver'?'#aeb7bd':look.glasses==='blue'?'#315d91':look.glasses==='clear'?'#b9cbd1':'#25272c',lentes=material(colorLente,0.22,0.25);
    addBox(r,[0.12,0.065,0.035],[-0.075,cabezaY+0.015,cabezaZ-0.145],lentes);addBox(r,[0.12,0.065,0.035],[0.075,cabezaY+0.015,cabezaZ-0.145],lentes);addBox(r,[0.045,0.025,0.035],[0,cabezaY+0.015,cabezaZ-0.15],oscuro);
   }
@@ -366,7 +366,7 @@ export function crearMotoJugador(look={}) {
     return grupo;
   } catch (e) {
     console.warn('No se pudo armar la moto detallada; se usa la moto básica.', e);
-    return crearMotoBasica();
+    return crearMotoBasica({},look);
   }
 }
 
@@ -405,8 +405,28 @@ export function crearMotoBasica(modelo = {},look={}) {
   addCylinder(g, 0.17, 0.17, 0.13, [0, 1.16, -1.24], material('#fff0c0', 0.2), [Math.PI / 2, 0, 0]);
   addRod(g, [0, 1.28, -0.8], [0, 1.48, -0.8], 0.045, metal);
   addRod(g, [-0.52, 1.48, -0.8], [0.52, 1.48, -0.8], 0.045, dark);
-  g.add(crearMotociclista({},look));
+  const rider=crearMotociclista({},look);rider.name='motociclista';rider.userData.motociclista=true;g.add(rider);
   g.userData = { ruedas, clave: modelo.id || 'basica', nombre: modelo.name || 'Moto básica' };
   g.name = 'MotoTaxiJugador';
   return g;
+}
+
+/** Reemplaza el motociclista montado para aplicar cambios de accesorios en tiempo real. */
+export function actualizarMotociclista(moto,look={}){
+ if(!moto)return;const old=moto.getObjectByName('motociclista'),visible=old?old.visible:(moto.userData.riderVisible!==false);if(old)moto.remove(old);
+ const meta=moto.userData.clave==='fz'?(indice?.fz||{}):{};const rider=crearMotociclista(meta,look);rider.name='motociclista';rider.userData.motociclista=true;rider.visible=visible;moto.add(rider);moto.userData.riderVisible=visible;
+}
+/** Personaje de pie que queda junto a la moto cuando el jugador se baja. */
+export function crearPersonajeAPie(look={}){
+ const g=new THREE.Group();g.name='jugador-a-pie';
+ const shirt=material(look.shirt||'#e8b13a',0.8),pants=material(look.pants||'#2c3646',0.9),skin=material('#9c6b4b',0.85),shoes=material(look.shoes||'#191c20',0.8),dark=material('#1d2228',0.5,0.2),headY=1.78;
+ addBox(g,[0.52,0.64,0.28],[0,1.12,0],shirt);addBox(g,[0.48,0.2,0.3],[0,0.78,0],pants);
+ for(const side of [-1,1]){addRod(g,[side*0.15,0.8,0],[side*0.17,0.43,0.015],0.105,pants);addBox(g,[0.16,0.11,0.3],[side*0.17,0.12,-0.055],shoes);addRod(g,[side*0.29,1.35,0],[side*0.36,0.98,-0.025],0.075,shirt);addRod(g,[side*0.36,0.98,-0.025],[side*0.36,0.91,-0.04],0.045,skin);}
+ addCylinder(g,0.075,0.075,0.13,[0,1.49,0],skin);const head=new THREE.Mesh(new THREE.SphereGeometry(0.16,14,10),skin);head.position.set(0,headY,0);head.castShadow=true;g.add(head);
+ const type=look.helmetType||'integral';
+ if(type!=='none'){const helmet=material(look.helmet||'#ecebe6',0.3,0.1),shell=new THREE.Mesh(new THREE.SphereGeometry(0.205,16,12),helmet);shell.scale.set(1,type==='open'?0.72:0.92,1.05);shell.position.set(0,headY+0.035,0);shell.castShadow=true;g.add(shell);if(type!=='open')addBox(g,[0.27,0.075,0.08],[0,headY-0.055,-0.16],dark);if(type==='modular')addBox(g,[0.27,0.12,0.13],[0,headY-0.1,-0.17],helmet);}
+ else if(look.cap&&look.cap!=='none'){const colors={black:'#25272c',red:'#b73536',blue:'#2454a4',beige:'#c4b28e'},cap=material(colors[look.cap]||'#25272c',0.8),crown=new THREE.Mesh(new THREE.SphereGeometry(0.17,12,8,0,Math.PI*2,0,Math.PI/2),cap);crown.position.set(0,headY+0.08,0);g.add(crown);addBox(g,[0.25,0.035,0.14],[0,headY+0.025,-0.14],cap);}
+ if(look.glasses&&look.glasses!=='none'){const colors={black:'#25272c',silver:'#aeb7bd',blue:'#315d91',clear:'#b9cbd1'},lens=material(colors[look.glasses]||'#25272c',0.22,0.25);addBox(g,[0.12,0.065,0.035],[-0.075,headY-0.015,-0.155],lens);addBox(g,[0.12,0.065,0.035],[0.075,headY-0.015,-0.155],lens);addBox(g,[0.045,0.025,0.035],[0,headY-0.015,-0.16],dark);}
+ if(look.bag&&look.bag!=='none'){const colors={sport:'#a83232',olive:'#596b4c',crossbody:'#46515c',backpack:'#25272c'},bag=material(colors[look.bag]||'#25272c',0.88);addBox(g,look.bag==='crossbody'?[0.34,0.34,0.14]:[0.36,0.48,0.2],[0,1.05,0.19],bag);if(look.bag==='crossbody')addRod(g,[-0.2,1.45,-0.08],[0.2,0.85,0.18],0.025,dark);}
+ g.traverse(o=>{if(o.isMesh)o.castShadow=true;});return g;
 }

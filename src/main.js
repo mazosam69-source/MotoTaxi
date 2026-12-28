@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { cargarModelos, crearMotoJugador, crearMotoCatalogo } from './vehiculos.js';
+import { cargarModelos, crearMotoJugador, crearMotoCatalogo, crearPersonajeAPie, actualizarMotociclista } from './vehiculos.js';
 import { construirGrafo } from './grafo.js';
 import { crearEscenario, LIMITES } from './mundo.js';
 import { crearTrafico, crearParqueados } from './trafico.js';
@@ -21,6 +21,7 @@ const selectedBikePrice = $('#selected-bike-price');
 const rideBikeButton = $('#ride-bike');
 const customizeButton = $('#customize-player');
 const customizerPanel = $('#customizer');
+const rideModeButton=$('#ride-mode'),helmetToggleButton=$('#helmet-toggle'),capToggleButton=$('#cap-toggle'),glassesToggleButton=$('#glasses-toggle');
 const LOOK_OPTIONS = {
  shirt:[['negra','Negra oversize','#25272c'],['blanca','Blanca básica','#e8e8e4'],['gris','Gris jaspeada','#777d83'],['azul','Azul rey','#2454a4'],['roja','Roja urbana','#b73536'],['verde','Verde oliva','#596b4c'],['beige','Beige / arena','#c4b28e'],['hoodie','Hoodie morado','#694b83'],['chaqueta','Chaqueta negra','#30343b'],['denim','Chaqueta denim','#41617c'],['amarilla','Amarilla','#d6a72f'],['vinotinto','Vinotinto','#713342']],
  pants:[['cargo','Cargo negro','#292c32'],['jean','Jean azul clásico','#345477'],['claro','Jean claro','#8c9ba8'],['gris','Jogger gris','#777d83'],['beige','Cargo beige','#b9a783'],['verde','Cargo verde oliva','#59634a'],['negro','Jean negro','#202226'],['azul','Azul oscuro','#253b5b']],
@@ -31,6 +32,9 @@ const LOOK_OPTIONS = {
  bag:[['none','Sin bolso','#000000'],['backpack','Morral negro','#25272c'],['crossbody','Riñonera cruzada','#46515c'],['sport','Morral deportivo rojo','#a83232'],['olive','Morral verde oliva','#596b4c']]
 };
 let playerLook={shirt:'#d6a72f',pants:'#292c32',shoes:'#202226',helmet:'#e8e8e4',helmetType:'integral',glasses:'none',cap:'none',bag:'none'};
+let playerOnFoot=null,isRiding=true;
+let helmetStyle='integral',capStyle='black',glassesStyle='black';
+let helmetOn=true,capOn=false,glassesOn=false;
 function renderOutfitControls(){
  for(const [category,options] of Object.entries(LOOK_OPTIONS)){
   const select=$('#outfit-'+category);
@@ -38,12 +42,15 @@ function renderOutfitControls(){
   select.addEventListener('change',()=>{
    const option=select.selectedOptions[0],value=select.value;
    if(['shirt','pants','shoes'].includes(category))playerLook[category]=option.dataset.color;
-   else if(category==='helmet'){playerLook.helmetType=value==='modular'?'modular':value==='abierto'?'open':value==='none'?'none':'integral';playerLook.helmet=option.dataset.color;}
-   else playerLook[category]=value;
+   else if(category==='helmet'){playerLook.helmetType=value==='modular'?'modular':value==='abierto'?'open':value==='none'?'none':'integral';playerLook.helmet=option.dataset.color;helmetStyle=playerLook.helmetType==='none'?'integral':playerLook.helmetType;helmetOn=playerLook.helmetType!=='none';}
+   else {playerLook[category]=value;if(category==='cap'){capStyle=value==='none'?'black':value;capOn=value!=='none';}if(category==='glasses'){glassesStyle=value==='none'?'black':value;glassesOn=value!=='none';}}
+   refreshPlayerAppearance();updatePlayerActionLabels();
   });
  }
  $('#outfit-shirt').value='amarilla';$('#outfit-pants').value='cargo';$('#outfit-shoes').value='negro';
  $('#outfit-helmet').value='blanco';$('#outfit-glasses').value='none';$('#outfit-cap').value='none';$('#outfit-bag').value='none';
+ helmetStyle=playerLook.helmetType==='none'?'integral':playerLook.helmetType;capStyle=playerLook.cap==='none'?'black':playerLook.cap;glassesStyle=playerLook.glasses==='none'?'black':playerLook.glasses;
+ helmetOn=playerLook.helmetType!=='none';capOn=playerLook.cap!=='none';glassesOn=playerLook.glasses!=='none';updatePlayerActionLabels();
 }
 renderOutfitControls();
 const missionLabel = $('#mission-text');
@@ -207,6 +214,7 @@ rideBikeButton.addEventListener('click', () => {
   const position = bike.position.clone();
   scene.remove(bike);
   bike = crearMotoCatalogo(motoSeleccionada,playerLook);
+  playerOnFoot=null;isRiding=true;helmetOn=playerLook.helmetType!=='none';capOn=playerLook.cap!=='none';glassesOn=playerLook.glasses!=='none';updatePlayerActionLabels();
   bike.position.copy(position);
   bike.rotation.y = -heading;
   scene.add(bike);
@@ -240,6 +248,7 @@ function elegirPuntos() {
 
 function requestMoto() {
   if (!debug.listo) return;
+  if(!isRiding){toast('Subite a la moto para buscar una carrera.');return;}
   if (mission && mission.phase !== 'done') { toast('Terminá primero la carrera activa.'); return; }
   const { recibo, destino } = elegirPuntos();
   const pickup = new THREE.Vector3(recibo.x, 0.07, recibo.z);
@@ -348,6 +357,27 @@ function updateMission(dt) {
 }
 
 // ---------------------------------------------------------------------------
+// Acciones rápidas del motociclista
+// ---------------------------------------------------------------------------
+function updatePlayerActionLabels(){
+ if(!rideModeButton)return;
+ rideModeButton.innerHTML=isRiding?'🧍 <span>BAJAR DE LA MOTO</span>':'🏍️ <span>SUBIR A LA MOTO</span>';rideModeButton.setAttribute('aria-label',isRiding?'Bajarse de la moto':'Subirse a la moto');
+ helmetToggleButton.innerHTML=helmetOn?'🪖 <span>QUITAR CASCO</span>':'🪖 <span>PONER CASCO</span>';helmetToggleButton.setAttribute('aria-pressed',String(helmetOn));
+ capToggleButton.innerHTML=capOn?'🧢 <span>QUITAR GORRA</span>':'🧢 <span>PONER GORRA</span>';capToggleButton.setAttribute('aria-pressed',String(capOn));
+ glassesToggleButton.innerHTML=glassesOn?'🕶️ <span>QUITAR GAFAS</span>':'🕶️ <span>PONER GAFAS</span>';glassesToggleButton.setAttribute('aria-pressed',String(glassesOn));
+}
+function refreshPlayerAppearance(){if(!bike)return;actualizarMotociclista(bike,playerLook);if(playerOnFoot){const p=playerOnFoot.position.clone(),r=playerOnFoot.rotation.y;scene.remove(playerOnFoot);playerOnFoot=crearPersonajeAPie(playerLook);playerOnFoot.position.copy(p);playerOnFoot.rotation.y=r;scene.add(playerOnFoot);}}
+function toggleRideMode(){
+ if(!bike||!debug.listo)return;
+ if(isRiding){if(Math.abs(speed)>0.35){toast('Frená por completo antes de bajarte.');return;}speed=0;Object.keys(input).forEach(k=>control(k,false));playerOnFoot=crearPersonajeAPie(playerLook);const rx=Math.cos(heading),rz=Math.sin(heading);playerOnFoot.position.set(bike.position.x+rx*1.35,0,bike.position.z+rz*1.35);playerOnFoot.rotation.y=-heading;scene.add(playerOnFoot);bike.userData.riderVisible=false;const rider=bike.getObjectByName('motociclista');if(rider)rider.visible=false;isRiding=false;toast('Te bajaste de la moto. Usá las flechas o WASD para caminar.');}
+ else{if(Math.hypot(playerOnFoot.position.x-bike.position.x,playerOnFoot.position.z-bike.position.z)>3.2){toast('Acercate a la moto para volver a subirte.');return;}scene.remove(playerOnFoot);playerOnFoot=null;bike.userData.riderVisible=true;const rider=bike.getObjectByName('motociclista');if(rider)rider.visible=true;isRiding=true;speed=0;toast('Volviste a subirte a la moto.');}
+ updatePlayerActionLabels();
+}
+function toggleHelmet(){helmetOn=!helmetOn;if(helmetOn){capOn=false;playerLook.cap='none';playerLook.helmetType=helmetStyle;}else playerLook.helmetType='none';refreshPlayerAppearance();updatePlayerActionLabels();}
+function toggleCap(){capOn=!capOn;if(capOn){helmetOn=false;playerLook.helmetType='none';playerLook.cap=capStyle;}else playerLook.cap='none';refreshPlayerAppearance();updatePlayerActionLabels();}
+function toggleGlasses(){glassesOn=!glassesOn;playerLook.glasses=glassesOn?glassesStyle:'none';refreshPlayerAppearance();updatePlayerActionLabels();}
+
+// ---------------------------------------------------------------------------
 // Entrada, cámara, HUD y brújula
 // ---------------------------------------------------------------------------
 function control(name, pressed) {
@@ -356,6 +386,7 @@ function control(name, pressed) {
   document.querySelectorAll('[data-control="' + name + '"]').forEach((b) => b.classList.toggle('active', pressed));
 }
 function bindControls() {
+  rideModeButton.addEventListener('click',toggleRideMode);helmetToggleButton.addEventListener('click',toggleHelmet);capToggleButton.addEventListener('click',toggleCap);glassesToggleButton.addEventListener('click',toggleGlasses);
   const canvas = renderer.domElement;
   canvas.classList.add('camera-look-active');
   canvas.addEventListener('pointerdown', (e) => {
@@ -402,6 +433,7 @@ function bindControls() {
 }
 
 function updateBike(dt) {
+  if(!isRiding&&playerOnFoot){heading+=(Number(input.right)-Number(input.left))*2.15*dt;const movement=(Number(input.accelerate)-Number(input.brake))*2.35*dt;const next=new THREE.Vector3(playerOnFoot.position.x+Math.sin(heading)*movement,0,playerOnFoot.position.z-Math.cos(heading)*movement);if(next.x>=LIMITES.minX&&next.x<=LIMITES.maxX&&next.z>=LIMITES.minZ&&next.z<=LIMITES.maxZ&&!escenario.colisionar(next,0.34))playerOnFoot.position.copy(next);playerOnFoot.rotation.y=-heading;speed=0;speedLabel.textContent='0';return;}
   // El freno primero detiene la moto; una vez quieta, mantenerlo
   // acelera suavemente en reversa. La velocidad negativa representa
   // desplazamiento hacia atrás respecto al rumbo de la moto.
@@ -453,35 +485,20 @@ function updateBike(dt) {
 const sondaCamara = new THREE.Vector3();
 const deseadaCamara = new THREE.Vector3();
 function updateCamera(dt) {
-  const distanceBase = cameraOrbit.distance;
-  const yaw = heading + cameraOrbit.yaw;
-  let distance = distanceBase;
-  // Evita que la cámara atraviese edificios cuando el jugador mira alrededor.
-  for (let i = 0; i < 5; i++) {
-    const h = Math.cos(cameraOrbit.pitch) * distance;
-    const y = Math.sin(cameraOrbit.pitch) * distance + 1.05;
-    sondaCamara.set(bike.position.x - Math.sin(yaw) * h, bike.position.y + y, bike.position.z + Math.cos(yaw) * h);
-    if (!escenario.colisionar(sondaCamara, 0.55)) break;
-    distance *= 0.72;
-  }
-  const h = Math.cos(cameraOrbit.pitch) * distance;
-  const y = Math.sin(cameraOrbit.pitch) * distance + 1.05;
-  deseadaCamara.set(bike.position.x - Math.sin(yaw) * h, bike.position.y + y, bike.position.z + Math.cos(yaw) * h);
-  camera.position.lerp(deseadaCamara, 1 - Math.exp(-6.5 * dt));
-  const ahead = 2.2 + THREE.MathUtils.clamp(speed * 0.12, -1.2, 2.2);
-  const look = new THREE.Vector3(
-    bike.position.x + Math.sin(yaw) * ahead,
-    bike.position.y + 1.0,
-    bike.position.z - Math.cos(yaw) * ahead,
-  );
-  cameraLook.lerp(look, 1 - Math.exp(-7 * dt));
-  camera.lookAt(cameraLook);
+  const target=playerOnFoot||bike,distanceBase=playerOnFoot?6.2:cameraOrbit.distance,yaw=heading+cameraOrbit.yaw;
+  let distance=distanceBase;
+  for(let i=0;i<5;i++){const h=Math.cos(cameraOrbit.pitch)*distance,y=Math.sin(cameraOrbit.pitch)*distance+1.05;sondaCamara.set(target.position.x-Math.sin(yaw)*h,target.position.y+y,target.position.z+Math.cos(yaw)*h);if(!escenario.colisionar(sondaCamara,0.55))break;distance*=0.72;}
+  const h=Math.cos(cameraOrbit.pitch)*distance,y=Math.sin(cameraOrbit.pitch)*distance+1.05;
+  deseadaCamara.set(target.position.x-Math.sin(yaw)*h,target.position.y+y,target.position.z+Math.cos(yaw)*h);
+  camera.position.lerp(deseadaCamara,1-Math.exp(-6.5*dt));
+  const ahead=2.2+THREE.MathUtils.clamp(speed*0.12,-1.2,2.2),look=new THREE.Vector3(target.position.x+Math.sin(yaw)*ahead,target.position.y+(playerOnFoot?1.25:1.0),target.position.z-Math.cos(yaw)*ahead);
+  cameraLook.lerp(look,1-Math.exp(-7*dt));camera.lookAt(cameraLook);
 }
 
 function updateHUD(dt) {
   if (elapsed - ultimoBarrio > 0.35) {
     ultimoBarrio = elapsed;
-    const b = barrioEn(bike.position.x, bike.position.z);
+    const actor=playerOnFoot||bike;const b = barrioEn(actor.position.x, actor.position.z);
     barrioLabel.textContent = 'PUERTO BOYACÁ · ' + b.toUpperCase();
   }
   actualizarTextoMision();
@@ -490,7 +507,7 @@ function updateHUD(dt) {
 
 function dibujarMinimapa() {
   if (!escenario) return;
-  const ctx = miniCtx, S = minimapCanvas.width, R = S / 2 - 8;
+  const ctx = miniCtx, S = minimapCanvas.width, R = S / 2 - 8, actor=playerOnFoot||bike;
   const { canvas: base, esc, minX, minZ } = escenario.minimapa;
   const zoom = S / 2 / 240; // muestra unos 480 m de diámetro
   const factor = zoom / esc;
@@ -504,12 +521,12 @@ function dibujarMinimapa() {
   ctx.scale(factor, factor);
 
   // Mapa base con el jugador en el centro.
-  ctx.drawImage(base, -((bike.position.x - minX) * esc), -((bike.position.z - minZ) * esc));
+  ctx.drawImage(base, -((actor.position.x - minX) * esc), -((actor.position.z - minZ) * esc));
 
   // Marcadores de la carrera activa.
   const pinR = 15, borde = 3.2;
   const marcar = (p, tipo) => {
-    const x = (p.x - bike.position.x) * esc, y = (p.z - bike.position.z) * esc;
+    const x = (p.x - actor.position.x) * esc, y = (p.z - actor.position.z) * esc;
     const d = Math.hypot(x, y);
     if (d > R / factor * 3.2) return;
     ctx.strokeStyle = 'rgba(255,211,90,.55)'; ctx.lineWidth = 2.4; ctx.setLineDash([8, 8]);

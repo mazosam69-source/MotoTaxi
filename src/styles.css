@@ -166,3 +166,13 @@ button{font:inherit}
 .customizer-note{margin:13px 0 0;color:#9eaaa3;font-size:9px;line-height:1.5}.garage-actions{display:flex;align-items:center;gap:10px}
 .customize-player{padding:13px 15px;border:1px solid #f5c45f88;border-radius:9px;color:#f5c45f;background:#f5c45f12;font-size:9px;font-weight:900;letter-spacing:.8px;cursor:pointer}.customize-player:hover{background:#f5c45f24}
 @media(max-width:760px){.outfit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.customizer{padding:15px}.customizer-heading h3{font-size:24px}.garage-actions{width:100%;flex-direction:column}.garage-actions button{width:100%}.customizer-count{font-size:7px}.garage-footer{align-items:stretch;gap:14px;flex-direction:column}}
+
+/* Acciones del personaje durante la partida */
+.player-actions{position:absolute;z-index:4;right:18px;top:50%;transform:translateY(-50%);display:grid;gap:8px;width:154px;pointer-events:auto}
+.player-action{display:flex;align-items:center;justify-content:flex-start;gap:9px;min-height:43px;padding:9px 11px;border:1px solid #ffffff30;border-radius:12px;color:#f4f4ed;background:rgba(12,22,29,.86);backdrop-filter:blur(9px);box-shadow:0 4px 14px #0003;font-size:17px;cursor:pointer;touch-action:manipulation}
+.player-action span{font-size:8px;font-weight:900;letter-spacing:.55px;text-align:left}
+.player-action[aria-pressed="true"]{border-color:#f5b94299;background:rgba(245,185,66,.2)}
+.player-action.ride-mode{border-color:#f5b942;background:#f5b942;color:#17232a}
+.player-action:active{transform:scale(.97)}
+@media(pointer:coarse),(max-width:760px){.player-actions{right:10px;top:48%;width:130px;gap:6px}.player-action{min-height:39px;padding:7px 9px;border-radius:10px;gap:7px}.player-action span{font-size:7px}.player-action{font-size:15px}}
+@media(orientation:landscape) and (max-height:560px){.player-actions{right:10px;top:46%;width:124px;gap:5px}.player-action{min-height:34px;padding:5px 8px}.player-action span{font-size:6px}}
