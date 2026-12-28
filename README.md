@@ -2,6 +2,10 @@
 
 Videojuego web 3D de mototaxi ambientado en el barrio Guayacanes de Puerto Boyacá.
 
+## Memoria técnica y continuidad
+
+Para conocer la visión del proyecto, la trazabilidad de las etapas, el estado real de las funcionalidades, los problemas conocidos y las reglas para futuras contribuciones, consultá [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md). Este documento debe actualizarse cada vez que se realicen cambios relevantes.
+
 ## Versión 0.4 — Misiones, pasajeros, cobros y tráfico
 
 ### Conducción y pantalla
