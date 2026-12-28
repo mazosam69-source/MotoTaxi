@@ -446,3 +446,29 @@ Primero confirma el estado real de GitHub. Después informa al propietario, de f
 ---
 
 *Fin del documento de continuidad. La siguiente actualización debe agregarse al Registro de actualizaciones, sin eliminar el historial previo.*
+
+---
+
+## Registro de actualización — 2026-12-28
+
+### Reversa de la moto
+
+- **Solicitud:** al mantener presionado el control de freno, la moto debe frenar si avanza y, una vez detenida, comenzar a retroceder.
+- **Archivo modificado:** `src/main.js`.
+- **Commit de implementación:** `20944aaa695b13dbc4ef701246f64c3acc381a59` — `Agregar reversa al mantener presionado el freno`.
+- **Comportamiento implementado:**
+  - La velocidad ahora admite valores negativos para representar desplazamiento hacia atrás.
+  - Mientras la moto avanza, mantener FRENAR reduce la velocidad hasta cero.
+  - Si se sigue manteniendo FRENAR con la moto detenida, comienza a retroceder.
+  - La velocidad máxima de reversa queda limitada a 3.2 m/s (aproximadamente 11.5 km/h), independiente del límite de avance.
+  - Al presionar ACELERAR mientras retrocede, primero se reduce la reversa y luego la moto avanza.
+  - Al soltar ambos controles, la fricción reduce gradualmente la velocidad en cualquiera de los dos sentidos.
+  - La dirección de movimiento, la rotación de las ruedas y la inclinación visual consideran el signo de la velocidad.
+  - El indicador del HUD muestra la magnitud de la velocidad en km/h, sin mostrar valores negativos.
+- **Controles:** se conserva el control táctil FRENAR y las teclas ↓ / S. No se agregaron botones ni teclas nuevas.
+- **Pruebas:** se revisó el flujo de actualización de física y se aplicó el cambio en el repositorio. No se realizó una prueba interactiva en navegador ni en dispositivo físico; queda pendiente verificar la respuesta táctil, la reversa, las colisiones y la cámara en vertical y horizontal.
+- **Estado:** implementado en código; validación de juego pendiente.
+
+### Nota para futuras modificaciones
+
+La variable `speed` ahora puede ser positiva, cero o negativa. No asumir que siempre es mayor o igual a cero. Cualquier sistema futuro que dependa de la velocidad (cámara, animaciones, tráfico, sonido, partículas o interfaz) debe decidir explícitamente si necesita velocidad con signo o magnitud mediante `Math.abs(speed)`.
