@@ -151,3 +151,7 @@ button{font:inherit}
 .ride-bike b{font-size:20px}
 @media(max-width:900px){.motorcycle-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.garage-location{display:none}}
 @media(max-width:560px){.garage-header{gap:12px;padding:16px}.garage-back{font-size:8px;padding:9px}.garage-kicker{font-size:7px}.garage-header h2{font-size:29px}.garage-content{padding:18px 12px 18px}.garage-intro{display:block}.garage-intro p{margin-top:7px;font-size:10px}.motorcycle-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.motorcycle-card{padding:10px}.bike-silhouette{height:64px;font-size:43px}.motorcycle-card>strong{font-size:16px}.bike-price{font-size:7px}.bike-top-speed b{font-size:15px}.garage-footer{margin-top:14px;padding:12px;gap:8px}.selected-bike-info strong{font-size:18px}.selected-bike-info span{font-size:8px;max-width:145px}.ride-bike{gap:8px;padding:13px 11px;font-size:8px}.ride-bike b{font-size:16px}}
+
+.camera-hint{position:absolute;z-index:4;top:18px;left:50%;transform:translateX(-50%);padding:8px 13px;border:1px solid #ffffff24;border-radius:30px;background:#101b20b8;color:#f5d58e;font-size:9px;font-weight:800;letter-spacing:1px;pointer-events:none;white-space:nowrap;backdrop-filter:blur(8px);text-shadow:0 1px 3px #000;transition:opacity .5s}
+.camera-hint.hidden{opacity:0}
+@media(max-width:640px){.camera-hint{top:12px;font-size:8px;padding:7px 10px;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}}
