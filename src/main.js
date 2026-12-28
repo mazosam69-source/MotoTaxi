@@ -45,6 +45,8 @@ let scene, camera, renderer, bike, clock, sol, escenario, grafo, trafico;
 let speed = 0, heading = INICIO.rumbo, steering = 0, elapsed = 0, cash = 0;
 let cameraLook = new THREE.Vector3();
 let viewportAspect = 1;
+// Cámara orbital: el giro horizontal acompaña la moto, pero permite mirar alrededor.
+const cameraOrbit = { yaw: 0, pitch: 0.48, distance: 9.2, dragging: false, pointerId: null, lastX: 0, lastY: 0 };
 let mission = null, passenger = null, destinationMarker = null;
 let ultimoAvisoTope = -10, ultimoBarrio = -10, ultimoTextoMision = -10;
 const input = { left: false, right: false, accelerate: false, brake: false };
@@ -320,6 +322,33 @@ function control(name, pressed) {
   document.querySelectorAll('[data-control="' + name + '"]').forEach((b) => b.classList.toggle('active', pressed));
 }
 function bindControls() {
+  const canvas = renderer.domElement;
+  canvas.classList.add('camera-look-active');
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    cameraOrbit.dragging = true;
+    cameraOrbit.pointerId = e.pointerId;
+    cameraOrbit.lastX = e.clientX;
+    cameraOrbit.lastY = e.clientY;
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!cameraOrbit.dragging || e.pointerId !== cameraOrbit.pointerId) return;
+    const dx = e.clientX - cameraOrbit.lastX;
+    const dy = e.clientY - cameraOrbit.lastY;
+    cameraOrbit.lastX = e.clientX;
+    cameraOrbit.lastY = e.clientY;
+    cameraOrbit.yaw -= dx * 0.006;
+    cameraOrbit.pitch = THREE.MathUtils.clamp(cameraOrbit.pitch + dy * 0.005, 0.12, 1.32);
+  });
+  const stopCameraDrag = (e) => {
+    if (e.pointerId !== cameraOrbit.pointerId) return;
+    cameraOrbit.dragging = false;
+    cameraOrbit.pointerId = null;
+  };
+  canvas.addEventListener('pointerup', stopCameraDrag);
+  canvas.addEventListener('pointercancel', stopCameraDrag);
+  canvas.addEventListener('lostpointercapture', () => { cameraOrbit.dragging = false; cameraOrbit.pointerId = null; });
   const keys = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'accelerate', KeyW: 'accelerate', ArrowDown: 'brake', KeyS: 'brake' };
   addEventListener('keydown', (e) => { const k = keys[e.code]; if (k) { e.preventDefault(); control(k, true); } });
   addEventListener('keyup', (e) => { const k = keys[e.code]; if (k) { e.preventDefault(); control(k, false); } });
@@ -390,26 +419,28 @@ function updateBike(dt) {
 const sondaCamara = new THREE.Vector3();
 const deseadaCamara = new THREE.Vector3();
 function updateCamera(dt) {
-  let distance = viewportAspect > 1.3 ? 9.8 : 8.4;
-  const altura = viewportAspect > 1.3 ? 4.6 : 4.1;
-  // Si detrás de la moto hay una casa o un edificio, la cámara se acerca
-  // para no quedar dentro de la construcción ni tapar la vista.
+  const distanceBase = cameraOrbit.distance;
+  const yaw = heading + cameraOrbit.yaw;
+  const horizontal = Math.cos(cameraOrbit.pitch) * distanceBase;
+  const altura = Math.sin(cameraOrbit.pitch) * distanceBase + 1.05;
+  const objetivo = new THREE.Vector3(bike.position.x, bike.position.y + 1.05, bike.position.z);
+  let distance = distanceBase;
+  // Evita que la cámara atraviese edificios cuando el jugador mira alrededor.
   for (let i = 0; i < 5; i++) {
-    sondaCamara.set(
-      bike.position.x - Math.sin(heading) * distance, altura,
-      bike.position.z + Math.cos(heading) * distance,
-    );
+    const h = Math.cos(cameraOrbit.pitch) * distance;
+    const y = Math.sin(cameraOrbit.pitch) * distance + 1.05;
+    sondaCamara.set(bike.position.x - Math.sin(yaw) * h, bike.position.y + y, bike.position.z + Math.cos(yaw) * h);
     if (!escenario.colisionar(sondaCamara, 0.55)) break;
     distance *= 0.72;
   }
-  deseadaCamara.set(
-    bike.position.x - Math.sin(heading) * distance, altura,
-    bike.position.z + Math.cos(heading) * distance,
-  );
+  const h = Math.cos(cameraOrbit.pitch) * distance;
+  const y = Math.sin(cameraOrbit.pitch) * distance + 1.05;
+  deseadaCamara.set(bike.position.x - Math.sin(yaw) * h, bike.position.y + y, bike.position.z + Math.cos(yaw) * h);
   camera.position.lerp(deseadaCamara, 1 - Math.exp(-6.5 * dt));
-  const ahead = 4.6 + THREE.MathUtils.clamp(speed * 0.18, -2.5, 3);
+  const ahead = 2.2 + THREE.MathUtils.clamp(speed * 0.12, -1.2, 2.2);
   const look = new THREE.Vector3(
-    bike.position.x + Math.sin(heading) * ahead, 1.15,
+    bike.position.x + Math.sin(heading) * ahead,
+    bike.position.y + 1.0,
     bike.position.z - Math.cos(heading) * ahead,
   );
   cameraLook.lerp(look, 1 - Math.exp(-7 * dt));
@@ -562,11 +593,15 @@ async function start() {
     heading = INICIO.rumbo;
     bike.rotation.y = -heading;
     scene.add(bike);
-    camera.position.set(INICIO.x - Math.sin(heading) * 10.2, 4.8, INICIO.z + Math.cos(heading) * 10.2);
-    cameraLook.set(INICIO.x + Math.sin(heading) * 4.6, 1.15, INICIO.z - Math.cos(heading) * 4.6);
+    cameraOrbit.yaw = 0;
+    cameraOrbit.pitch = 0.48;
+    camera.position.set(INICIO.x - Math.sin(heading) * 8.2, 5.3, INICIO.z + Math.cos(heading) * 8.2);
+    cameraLook.set(INICIO.x + Math.sin(heading) * 2.2, 1.0, INICIO.z - Math.cos(heading) * 2.2);
     clock = new THREE.Clock();
 
     bindControls();
+    const cameraHint = $('#camera-hint');
+    if (cameraHint) setTimeout(() => cameraHint.classList.add('hidden'), 6500);
     resize();
     addEventListener('resize', resize);
     if (window.visualViewport) visualViewport.addEventListener('resize', resize);
