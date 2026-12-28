@@ -12,6 +12,7 @@ const loadingLabel = $('#loading');
 const errorLabel = $('#error-message');
 const welcomeScreen = $('#welcome-screen');
 const playButton = $('#play-game');
+const cityButton = $('#enter-city');
 const welcomeLoading = $('#welcome-loading');
 const garageScreen = $('#garage-screen');
 const motorcycleGrid = $('#motorcycle-grid');
@@ -28,7 +29,14 @@ const miniCtx = minimapCanvas.getContext('2d');
 
 // Física arcade de la moto (ligeramente más ágil que en la versión anterior
 // para recorrer con soltura el casco urbano real, mucho más extenso).
-const PHYSICS = { maxSpeed: 15.5, maxReverseSpeed: 3.2, acceleration: 3.6, reverseAcceleration: 2.4, braking: 8, drag: 1.2, wheelbase: 2.15, maxSteer: 0.30, steerResponse: 5.5, lean: 0.19 };
+const PHYSICS = { maxSpeed: 108 / 3.6, maxReverseSpeed: 3.2, acceleration: 3.4, reverseAcceleration: 2.4, braking: 8, drag: 1.2, wheelbase: 2.15, maxSteer: 0.30, steerResponse: 5.5, lean: 0.19 };
+function aplicarFisicaMoto(moto) {
+  PHYSICS.maxSpeed = moto.topSpeed / 3.6;
+  PHYSICS.acceleration = moto.acceleration;
+  PHYSICS.maxSteer = moto.steering;
+  PHYSICS.steerResponse = moto.steerResponse;
+  PHYSICS.wheelbase = moto.wheelbase;
+}
 // Arranque: sobre el puente de la Vía a Puerto Boyacá, mirando hacia el casco urbano.
 const INICIO = { x: 1290, z: 358, rumbo: -1.365 };
 const esMovil = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || innerWidth < 760;
@@ -42,16 +50,16 @@ let ultimoAvisoTope = -10, ultimoBarrio = -10, ultimoTextoMision = -10;
 const input = { left: false, right: false, accelerate: false, brake: false };
 const debug = { listo: false };
 const MOTOS = [
-  { id: 'xyz125', name: 'XYZ 125', brand: 'GENÉRICA', type: 'Urbana', color: '#d9dce0', accent: '#d33c35', detail: 'Ligera para moverse por el barrio.' },
-  { id: 'xr190', name: 'Honda XR190L', brand: 'HONDA', type: 'Doble propósito', color: '#e7e7e2', accent: '#c72e32', detail: 'Hecha para calle y caminos destapados.' },
-  { id: 'nkd125', name: 'AKT NKD 125', brand: 'AKT', type: 'Street', color: '#292d32', accent: '#d63b32', detail: 'La compañera clásica del día a día.' },
-  { id: 'libero125', name: 'Yamaha Libero 125', brand: 'YAMAHA', type: 'Urbana', color: '#e4e2d8', accent: '#285a9a', detail: 'Sencilla, rendidora y cómoda.' },
-  { id: 'fz', name: 'Yamaha FZ 2.0', brand: 'YAMAHA', type: 'Street', color: '#244d83', accent: '#e5e8ed', detail: 'Diseño deportivo para la ciudad.' },
-  { id: 'boxerct100', name: 'Bajaj Boxer CT100', brand: 'BAJAJ', type: 'Trabajo', color: '#b72e2e', accent: '#e7e7e0', detail: 'Una mula para trabajar todo el día.' },
-  { id: 'apache160', name: 'TVS Apache RTR 160', brand: 'TVS', type: 'Deportiva', color: '#24282d', accent: '#e13c32', detail: 'Estilo deportivo y respuesta ágil.' },
-  { id: 'gixxer150', name: 'Suzuki Gixxer 150', brand: 'SUZUKI', type: 'Street', color: '#c7cbd0', accent: '#2b5790', detail: 'Líneas modernas para rodar con estilo.' },
-  { id: 'cb125f', name: 'Honda CB125F', brand: 'HONDA', type: 'Urbana', color: '#d7d9db', accent: '#c82e32', detail: 'Práctica para las vueltas de la ciudad.' },
-  { id: 'hunk160', name: 'Hero Hunk 160R', brand: 'HERO', type: 'Street', color: '#292d32', accent: '#b83232', detail: 'Presencia fuerte y look musculoso.' },
+  { id: 'xyz125', name: 'XYZ 125', brand: 'GENÉRICA', type: 'Urbana', color: '#d9dce0', accent: '#d33c35', topSpeed: 95, acceleration: 2.8, steering: 0.31, steerResponse: 5.4, wheelbase: 2.08, detail: 'Ligera para moverse por el barrio.' },
+  { id: 'xr190', name: 'Honda XR190L', brand: 'HONDA', type: 'Doble propósito', color: '#e7e7e2', accent: '#c72e32', topSpeed: 110, acceleration: 3.45, steering: 0.28, steerResponse: 4.8, wheelbase: 2.25, detail: 'Hecha para calle y caminos destapados.' },
+  { id: 'nkd125', name: 'AKT NKD 125', brand: 'AKT', type: 'Street', color: '#292d32', accent: '#d63b32', topSpeed: 100, acceleration: 3.0, steering: 0.32, steerResponse: 5.8, wheelbase: 2.05, detail: 'La compañera clásica del día a día.' },
+  { id: 'libero125', name: 'Yamaha Libero 125', brand: 'YAMAHA', type: 'Urbana', color: '#e4e2d8', accent: '#285a9a', topSpeed: 87, acceleration: 2.55, steering: 0.32, steerResponse: 5.9, wheelbase: 2.02, detail: 'Sencilla, rendidora y cómoda.' },
+  { id: 'fz', name: 'Yamaha FZ 2.0', brand: 'YAMAHA', type: 'Street', color: '#244d83', accent: '#e5e8ed', topSpeed: 108, acceleration: 3.4, steering: 0.29, steerResponse: 5.2, wheelbase: 2.15, detail: 'Diseño deportivo para la ciudad.' },
+  { id: 'boxerct100', name: 'Bajaj Boxer CT100', brand: 'BAJAJ', type: 'Trabajo', color: '#b72e2e', accent: '#e7e7e0', topSpeed: 85, acceleration: 2.35, steering: 0.33, steerResponse: 6.0, wheelbase: 2.03, detail: 'Una mula para trabajar todo el día.' },
+  { id: 'apache160', name: 'TVS Apache RTR 160', brand: 'TVS', type: 'Deportiva', color: '#24282d', accent: '#e13c32', topSpeed: 110, acceleration: 3.65, steering: 0.30, steerResponse: 5.7, wheelbase: 2.05, detail: 'Estilo deportivo y respuesta ágil.' },
+  { id: 'gixxer150', name: 'Suzuki Gixxer 150', brand: 'SUZUKI', type: 'Street', color: '#c7cbd0', accent: '#2b5790', topSpeed: 108, acceleration: 3.35, steering: 0.29, steerResponse: 5.4, wheelbase: 2.05, detail: 'Líneas modernas para rodar con estilo.' },
+  { id: 'cb125f', name: 'Honda CB125F', brand: 'HONDA', type: 'Urbana', color: '#d7d9db', accent: '#c82e32', topSpeed: 95, acceleration: 2.7, steering: 0.32, steerResponse: 5.7, wheelbase: 2.03, detail: 'Práctica para las vueltas de la ciudad.' },
+  { id: 'hunk160', name: 'Hero Hunk 160R', brand: 'HERO', type: 'Street', color: '#292d32', accent: '#b83232', topSpeed: 107, acceleration: 3.5, steering: 0.29, steerResponse: 5.3, wheelbase: 2.08, detail: 'Presencia fuerte y look musculoso.' },
 ];
 let motoSeleccionada = MOTOS[4];
 
@@ -143,6 +151,7 @@ function renderGarage() {
       <span class="bike-silhouette" style="--bike-color:${moto.color};--bike-accent:${moto.accent}" aria-hidden="true">🏍</span>
       <strong>${moto.name}</strong>
       <span class="bike-type">${moto.type}</span>
+      <span class="bike-top-speed">VELOCIDAD MÁX. APROX. <b>${moto.topSpeed} km/h</b></span>
       <span class="bike-price">PRECIO POR DEFINIR</span>
     </button>`).join('');
   motorcycleGrid.querySelectorAll('[data-moto]').forEach((card) => {
@@ -547,7 +556,8 @@ async function start() {
     crearParqueados(scene, grafo, 16);
     trafico = crearTrafico(scene, grafo, { maxVehiculos: 30 });
 
-    bike = crearMotoJugador();
+    bike = crearMotoCatalogo(motoSeleccionada);
+    aplicarFisicaMoto(motoSeleccionada);
     bike.position.set(INICIO.x, 0.065, INICIO.z);
     heading = INICIO.rumbo;
     bike.rotation.y = -heading;
@@ -567,12 +577,17 @@ async function start() {
     loadingLabel.hidden = true;
     debug.listo = true;
     playButton.disabled = false;
-    playButton.querySelector('span').textContent = 'ENTRAR A LA CIUDAD';
-    welcomeLoading.textContent = 'El motor está listo. Tu ruta empieza acá.';
+    cityButton.disabled = false;
+    welcomeLoading.textContent = 'El motor está listo. Elegí dónde querés empezar.';
     renderGarage();
     playButton.addEventListener('click', () => {
       welcomeScreen.hidden = true;
       garageScreen.hidden = false;
+    }, { once: true });
+    cityButton.addEventListener('click', () => {
+      welcomeScreen.hidden = true;
+      garageScreen.hidden = true;
+      toast('¡A rodar! ' + motoSeleccionada.name + ' está lista.');
     }, { once: true });
     animate();
   } catch (error) {
