@@ -421,9 +421,6 @@ const deseadaCamara = new THREE.Vector3();
 function updateCamera(dt) {
   const distanceBase = cameraOrbit.distance;
   const yaw = heading + cameraOrbit.yaw;
-  const horizontal = Math.cos(cameraOrbit.pitch) * distanceBase;
-  const altura = Math.sin(cameraOrbit.pitch) * distanceBase + 1.05;
-  const objetivo = new THREE.Vector3(bike.position.x, bike.position.y + 1.05, bike.position.z);
   let distance = distanceBase;
   // Evita que la cámara atraviese edificios cuando el jugador mira alrededor.
   for (let i = 0; i < 5; i++) {
@@ -439,9 +436,9 @@ function updateCamera(dt) {
   camera.position.lerp(deseadaCamara, 1 - Math.exp(-6.5 * dt));
   const ahead = 2.2 + THREE.MathUtils.clamp(speed * 0.12, -1.2, 2.2);
   const look = new THREE.Vector3(
-    bike.position.x + Math.sin(heading) * ahead,
+    bike.position.x + Math.sin(yaw) * ahead,
     bike.position.y + 1.0,
-    bike.position.z - Math.cos(heading) * ahead,
+    bike.position.z - Math.cos(yaw) * ahead,
   );
   cameraLook.lerp(look, 1 - Math.exp(-7 * dt));
   camera.lookAt(cameraLook);
