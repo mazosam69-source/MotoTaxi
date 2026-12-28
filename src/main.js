@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { cargarModelos, crearMotoJugador } from './vehiculos.js';
+import { cargarModelos, crearMotoJugador, crearMotoCatalogo } from './vehiculos.js';
 import { construirGrafo } from './grafo.js';
 import { crearEscenario, LIMITES } from './mundo.js';
 import { crearTrafico, crearParqueados } from './trafico.js';
@@ -13,6 +13,11 @@ const errorLabel = $('#error-message');
 const welcomeScreen = $('#welcome-screen');
 const playButton = $('#play-game');
 const welcomeLoading = $('#welcome-loading');
+const garageScreen = $('#garage-screen');
+const motorcycleGrid = $('#motorcycle-grid');
+const selectedBikeName = $('#selected-bike-name');
+const selectedBikePrice = $('#selected-bike-price');
+const rideBikeButton = $('#ride-bike');
 const missionLabel = $('#mission-text');
 const missionStatus = $('#mission-status');
 const callButton = $('#call-moto');
@@ -36,6 +41,19 @@ let mission = null, passenger = null, destinationMarker = null;
 let ultimoAvisoTope = -10, ultimoBarrio = -10, ultimoTextoMision = -10;
 const input = { left: false, right: false, accelerate: false, brake: false };
 const debug = { listo: false };
+const MOTOS = [
+  { id: 'xyz125', name: 'XYZ 125', brand: 'GENÉRICA', type: 'Urbana', color: '#d9dce0', accent: '#d33c35', detail: 'Ligera para moverse por el barrio.' },
+  { id: 'xr190', name: 'Honda XR190L', brand: 'HONDA', type: 'Doble propósito', color: '#e7e7e2', accent: '#c72e32', detail: 'Hecha para calle y caminos destapados.' },
+  { id: 'nkd125', name: 'AKT NKD 125', brand: 'AKT', type: 'Street', color: '#292d32', accent: '#d63b32', detail: 'La compañera clásica del día a día.' },
+  { id: 'libero125', name: 'Yamaha Libero 125', brand: 'YAMAHA', type: 'Urbana', color: '#e4e2d8', accent: '#285a9a', detail: 'Sencilla, rendidora y cómoda.' },
+  { id: 'fz', name: 'Yamaha FZ 2.0', brand: 'YAMAHA', type: 'Street', color: '#244d83', accent: '#e5e8ed', detail: 'Diseño deportivo para la ciudad.' },
+  { id: 'boxerct100', name: 'Bajaj Boxer CT100', brand: 'BAJAJ', type: 'Trabajo', color: '#b72e2e', accent: '#e7e7e0', detail: 'Una mula para trabajar todo el día.' },
+  { id: 'apache160', name: 'TVS Apache RTR 160', brand: 'TVS', type: 'Deportiva', color: '#24282d', accent: '#e13c32', detail: 'Estilo deportivo y respuesta ágil.' },
+  { id: 'gixxer150', name: 'Suzuki Gixxer 150', brand: 'SUZUKI', type: 'Street', color: '#c7cbd0', accent: '#2b5790', detail: 'Líneas modernas para rodar con estilo.' },
+  { id: 'cb125f', name: 'Honda CB125F', brand: 'HONDA', type: 'Urbana', color: '#d7d9db', accent: '#c82e32', detail: 'Práctica para las vueltas de la ciudad.' },
+  { id: 'hunk160', name: 'Hero Hunk 160R', brand: 'HERO', type: 'Street', color: '#292d32', accent: '#b83232', detail: 'Presencia fuerte y look musculoso.' },
+];
+let motoSeleccionada = MOTOS[4];
 
 // ---------------------------------------------------------------------------
 // Utilidades de geometría
@@ -118,6 +136,41 @@ function barrioEn(x, z) {
 // ---------------------------------------------------------------------------
 // Misiones, tarifas y cobros
 // ---------------------------------------------------------------------------
+function renderGarage() {
+  motorcycleGrid.innerHTML = MOTOS.map((moto) => `
+    <button class="motorcycle-card ${moto.id === motoSeleccionada.id ? 'selected' : ''}" type="button" data-moto="${moto.id}" aria-pressed="${moto.id === motoSeleccionada.id}">
+      <span class="bike-card-top"><small>${moto.brand}</small><span>✓</span></span>
+      <span class="bike-silhouette" style="--bike-color:${moto.color};--bike-accent:${moto.accent}" aria-hidden="true">🏍</span>
+      <strong>${moto.name}</strong>
+      <span class="bike-type">${moto.type}</span>
+      <span class="bike-price">PRECIO POR DEFINIR</span>
+    </button>`).join('');
+  motorcycleGrid.querySelectorAll('[data-moto]').forEach((card) => {
+    card.addEventListener('click', () => {
+      motoSeleccionada = MOTOS.find((moto) => moto.id === card.dataset.moto) || MOTOS[4];
+      renderGarage();
+    });
+  });
+  selectedBikeName.textContent = motoSeleccionada.name;
+  selectedBikePrice.textContent = 'Precio por definir · Disponible para probar';
+}
+$('#garage-back').addEventListener('click', () => {
+  garageScreen.hidden = true;
+  welcomeScreen.hidden = false;
+});
+rideBikeButton.addEventListener('click', () => {
+  if (!bike || !debug.listo) return;
+  const position = bike.position.clone();
+  scene.remove(bike);
+  bike = crearMotoCatalogo(motoSeleccionada);
+  bike.position.copy(position);
+  bike.rotation.y = -heading;
+  scene.add(bike);
+  speed = 0;
+  garageScreen.hidden = true;
+  toast('¡' + motoSeleccionada.name + ' lista! A rodar por Puerto Boyacá.');
+});
+
 function toast(message) {
   const el = $('#toast'); el.textContent = message; el.hidden = false;
   clearTimeout(toast.timer); toast.timer = setTimeout(() => { el.hidden = true; }, 3000);
@@ -516,9 +569,10 @@ async function start() {
     playButton.disabled = false;
     playButton.querySelector('span').textContent = 'ENTRAR A LA CIUDAD';
     welcomeLoading.textContent = 'El motor está listo. Tu ruta empieza acá.';
+    renderGarage();
     playButton.addEventListener('click', () => {
       welcomeScreen.hidden = true;
-      toast('¡Bienvenido a Puerto Boyacá! Que arranque la ruta.');
+      garageScreen.hidden = false;
     }, { once: true });
     animate();
   } catch (error) {
@@ -539,6 +593,7 @@ window.__mototaxi = {
       trafico: trafico?.vehiculos.length ?? 0,
       puntosMision: escenario?.puntosMision.length ?? 0,
       modeloMoto: bike?.userData?.clave ?? null,
+      motoSeleccionada: motoSeleccionada?.name ?? null,
     };
   },
   render: () => renderer ? {

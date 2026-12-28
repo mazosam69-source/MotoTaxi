@@ -357,9 +357,19 @@ export function crearMotoJugador() {
 }
 
 // Moto de respaldo con geometrías primitivas (si falla la carga de mallas).
-export function crearMotoBasica() {
+export function crearMotoCatalogo(modelo) {
+  const moto = crearMotoBasica(modelo);
+  moto.userData.clave = modelo.id;
+  moto.userData.nombre = modelo.name;
+  moto.name = 'MotoTaxi_' + modelo.id;
+  return moto;
+}
+
+export function crearMotoBasica(modelo = {}) {
+  const color = modelo.color || '#bd2929';
+  const acento = modelo.accent || '#343b40';
   const g = new THREE.Group(), rubber = material('#17191c', 0.9), metal = material('#aeb7bd', 0.32, 0.75);
-  const dark = material('#343b40', 0.4, 0.65), rojo = material('#bd2929', 0.38, 0.18), asiento = material('#242326', 0.85);
+  const dark = material(acento, 0.4, 0.45), rojo = material(color, 0.38, 0.18), asiento = material('#242326', 0.85);
   const ruedas = [];
   for (const z of [-0.92, 0.92]) {
     const w = new THREE.Group(); w.position.set(0, 0.48, z);
@@ -382,7 +392,7 @@ export function crearMotoBasica() {
   addRod(g, [0, 1.28, -0.8], [0, 1.48, -0.8], 0.045, metal);
   addRod(g, [-0.52, 1.48, -0.8], [0.52, 1.48, -0.8], 0.045, dark);
   g.add(crearMotociclista({}));
-  g.userData = { ruedas, clave: 'basica' };
+  g.userData = { ruedas, clave: modelo.id || 'basica', nombre: modelo.name || 'Moto básica' };
   g.name = 'MotoTaxiJugador';
   return g;
 }
