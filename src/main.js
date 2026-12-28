@@ -20,7 +20,7 @@ const miniCtx = minimapCanvas.getContext('2d');
 
 // Física arcade de la moto (ligeramente más ágil que en la versión anterior
 // para recorrer con soltura el casco urbano real, mucho más extenso).
-const PHYSICS = { maxSpeed: 15.5, acceleration: 3.6, braking: 8, drag: 1.2, wheelbase: 2.15, maxSteer: 0.30, steerResponse: 5.5, lean: 0.19 };
+const PHYSICS = { maxSpeed: 15.5, maxReverseSpeed: 3.2, acceleration: 3.6, reverseAcceleration: 2.4, braking: 8, drag: 1.2, wheelbase: 2.15, maxSteer: 0.30, steerResponse: 5.5, lean: 0.19 };
 // Arranque: sobre el puente de la Vía a Puerto Boyacá, mirando hacia el casco urbano.
 const INICIO = { x: 1290, z: 358, rumbo: -1.365 };
 const esMovil = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || innerWidth < 760;
@@ -274,15 +274,30 @@ function bindControls() {
 }
 
 function updateBike(dt) {
-  speed += input.accelerate ? PHYSICS.acceleration * dt : 0;
-  speed -= input.brake ? PHYSICS.braking * dt : (!input.accelerate ? PHYSICS.drag * dt : 0);
-  speed = THREE.MathUtils.clamp(speed, 0, PHYSICS.maxSpeed);
+  // El freno primero detiene la moto; una vez quieta, mantenerlo
+  // acelera suavemente en reversa. La velocidad negativa representa
+  // desplazamiento hacia atrás respecto al rumbo de la moto.
+  if (input.brake) {
+    if (speed > 0) {
+      speed = Math.max(0, speed - PHYSICS.braking * dt);
+    } else {
+      speed = Math.max(-PHYSICS.maxReverseSpeed, speed - PHYSICS.reverseAcceleration * dt);
+    }
+  } else if (input.accelerate) {
+    // Acelerar mientras se retrocede primero cancela la reversa.
+    speed = Math.min(PHYSICS.maxSpeed, speed + PHYSICS.acceleration * dt);
+  } else if (speed > 0) {
+    speed = Math.max(0, speed - PHYSICS.drag * dt);
+  } else if (speed < 0) {
+    speed = Math.min(0, speed + PHYSICS.drag * dt);
+  }
 
   const target = Number(input.right) - Number(input.left);
   steering = THREE.MathUtils.damp(steering, target, PHYSICS.steerResponse, dt);
   const angle = steering * PHYSICS.maxSteer;
   heading += (speed / PHYSICS.wheelbase) * Math.tan(angle) * dt;
 
+  // La distancia conserva el signo: negativa cuando la moto va en reversa.
   const distance = speed * dt;
   bike.position.x += Math.sin(heading) * distance;
   bike.position.z -= Math.cos(heading) * distance;
@@ -302,9 +317,9 @@ function updateBike(dt) {
   if (escenario.colisionar(bike.position, 0.45)) speed *= 0.86;
 
   bike.rotation.y = -heading;
-  bike.rotation.z = -angle * Math.min(speed / 11, 1) * PHYSICS.lean;
+  bike.rotation.z = -angle * Math.min(Math.abs(speed) / 11, 1) * PHYSICS.lean;
   if (bike.userData.ruedas) for (const r of bike.userData.ruedas) r.obj.rotation.x -= distance / r.radio;
-  speedLabel.textContent = Math.round(speed * 3.6);
+  speedLabel.textContent = Math.round(Math.abs(speed) * 3.6);
 }
 
 const sondaCamara = new THREE.Vector3();
@@ -327,7 +342,7 @@ function updateCamera(dt) {
     bike.position.z + Math.cos(heading) * distance,
   );
   camera.position.lerp(deseadaCamara, 1 - Math.exp(-6.5 * dt));
-  const ahead = 4.6 + Math.min(speed * 0.18, 3);
+  const ahead = 4.6 + THREE.MathUtils.clamp(speed * 0.18, -2.5, 3);
   const look = new THREE.Vector3(
     bike.position.x + Math.sin(heading) * ahead, 1.15,
     bike.position.z - Math.cos(heading) * ahead,
