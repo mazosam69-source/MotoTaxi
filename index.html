@@ -4,8 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#101820" />
-  <meta name="description" content="MotoTaxi Puerto Boyacá: videojuego 3D de mototaxi en el barrio Guayacanes." />
-  <title>MotoTaxi Puerto Boyacá — Guayacanes</title>
+  <meta name="description" content="MotoTaxi Puerto Boyacá: videojuego 3D de mototaxi sobre el mapa real de Puerto Boyacá (OpenStreetMap), desde el puente hasta los barrios La Paz, Los Pinos, Villa Magdala, Doce de Octubre y Galán." />
+  <title>MotoTaxi Puerto Boyacá — Mapa real</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f5b942'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Arial Black,Arial' font-weight='900' font-size='28' fill='%2310202a'%3EMT%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./src/styles.css" />
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
@@ -13,20 +14,24 @@
 </head>
 <body>
   <main id="game">
-    <div id="viewport" aria-label="Escenario 3D del barrio Guayacanes"></div>
+    <div id="viewport" aria-label="Escenario 3D de Puerto Boyacá"></div>
     <header class="hud">
       <div class="brand">
         <span class="brand-mark">MT</span>
-        <div><strong>MOTOTAXI</strong><small>PUERTO BOYACÁ · MISIÓN GUAYACANES</small></div>
+        <div><strong>MOTOTAXI</strong><small id="barrio-actual">PUERTO BOYACÁ · ENTRADA DEL PUENTE</small></div>
       </div>
       <div class="hud-right">
         <div class="speed-card"><span class="hud-label">VELOCIDAD</span><div><strong id="speed">0</strong><span> km/h</span></div></div>
         <div class="fare-card"><span class="hud-label">GANANCIAS</span><strong id="fare">$0</strong></div>
+        <a class="credits-link" href="./CREDITOS.md" target="_blank" rel="noopener" title="Créditos de datos, código y modelos 3D">Créditos</a>
       </div>
     </header>
+    <div class="minimap-wrap" aria-label="Brújula con mapa de Puerto Boyacá">
+      <canvas id="minimap" width="360" height="360"></canvas>
+    </div>
     <section class="mission-card">
       <span class="status-dot"></span>
-      <div><strong id="mission-text">Barrio Guayacanes</strong><small id="mission-status">Manej़á por el barrio y buscá pasajeros</small></div>
+      <div><strong id="mission-text">Entrada del puente</strong><small id="mission-status">Llamá a MOTO, MOTO y buscá pasajeros por el barrio</small></div>
     </section>
     <div class="help-tip" id="help-tip">
       <strong>CONTROLES</strong><span>↑ / W acelerar</span><span>↓ / S frenar</span><span>← → / A D girar</span>
@@ -43,7 +48,7 @@
     </div>
     <button id="call-moto" class="call-moto"><span>📣</span><span><strong>MOTO, MOTO</strong><small>Buscar carrera</small></span></button>
     <div id="toast" class="toast" hidden></div>
-    <div class="loading" id="loading">Preparando Guayacanes...</div>
+    <div class="loading" id="loading">Preparando Puerto Boyacá...</div>
     <div class="error-message" id="error-message" hidden></div>
   </main>
   <script type="module" src="./src/main.js"></script>
