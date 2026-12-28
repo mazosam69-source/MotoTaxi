@@ -10,6 +10,9 @@ const viewport = $('#viewport');
 const speedLabel = $('#speed');
 const loadingLabel = $('#loading');
 const errorLabel = $('#error-message');
+const welcomeScreen = $('#welcome-screen');
+const playButton = $('#play-game');
+const welcomeLoading = $('#welcome-loading');
 const missionLabel = $('#mission-text');
 const missionStatus = $('#mission-status');
 const callButton = $('#call-moto');
@@ -510,6 +513,13 @@ async function start() {
     missionStatus.textContent = 'Llamá a MOTO, MOTO y buscá pasajeros por el barrio';
     loadingLabel.hidden = true;
     debug.listo = true;
+    playButton.disabled = false;
+    playButton.querySelector('span').textContent = 'ENTRAR A LA CIUDAD';
+    welcomeLoading.textContent = 'El motor está listo. Tu ruta empieza acá.';
+    playButton.addEventListener('click', () => {
+      welcomeScreen.hidden = true;
+      toast('¡Bienvenido a Puerto Boyacá! Que arranque la ruta.');
+    }, { once: true });
     animate();
   } catch (error) {
     console.error(error);

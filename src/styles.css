@@ -83,3 +83,32 @@ button{font:inherit}
  .call-moto>span:first-child{font-size:16px}
  .toast{top:42%;font-size:11px}
 }
+
+/* -------------------------------------------------------------------------
+   Menú de bienvenida
+   ------------------------------------------------------------------------- */
+.welcome-screen{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;padding:max(28px,env(safe-area-inset-top)) max(6vw,24px) max(22px,env(safe-area-inset-bottom));color:#f7f4ec;background:radial-gradient(ellipse at 78% 48%,rgba(70,91,83,.38),transparent 42%),linear-gradient(115deg,#101a20 0%,#17282c 54%,#263a35 100%);isolation:isolate}
+.welcome-screen[hidden]{display:none}
+.welcome-screen:before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,rgba(9,16,21,.22),transparent 72%),repeating-linear-gradient(115deg,transparent 0 76px,rgba(255,255,255,.018) 77px 78px);pointer-events:none}
+.welcome-noise{position:absolute;z-index:-1;inset:0;opacity:.16;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E")}
+.welcome-top,.welcome-bottom{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between}
+.welcome-top{gap:12px}
+.welcome-logo{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;color:#142128;background:#f5b942;font:900 20px 'Barlow Condensed',sans-serif;box-shadow:0 8px 25px #0003}
+.welcome-location,.welcome-bottom{font-size:9px;font-weight:700;letter-spacing:1.8px;color:#bdc9c5}
+.welcome-copy{position:relative;z-index:2;width:min(590px,90%);margin:auto 0;padding:50px 0 58px}
+.welcome-eyebrow{display:flex;align-items:center;gap:10px;color:#e9c878;font-size:10px;font-weight:700;letter-spacing:2.2px}
+.welcome-eyebrow i{width:7px;height:7px;border-radius:50%;background:#f5b942;box-shadow:0 0 16px #f5b942}
+.welcome-copy h1{margin:22px 0 14px;font:800 clamp(66px,11vw,142px)/.78 'Barlow Condensed',Impact,sans-serif;letter-spacing:-2px}
+.welcome-copy h1 em{color:#f5b942;font-style:normal}
+.welcome-copy p{max-width:370px;margin:24px 0 30px;color:#c4cfca;font-size:clamp(13px,1.6vw,16px);line-height:1.7}
+.play-game{display:flex;align-items:center;justify-content:space-between;gap:48px;min-width:230px;padding:16px 18px 16px 22px;border:0;border-radius:9px;color:#172329;background:#f5b942;font-size:11px;font-weight:900;letter-spacing:1.4px;cursor:pointer;box-shadow:0 10px 30px #0003;transition:transform .2s,background .2s,opacity .2s}
+.play-game b{font-size:22px;line-height:12px}
+.play-game:not(:disabled):hover{transform:translateY(-3px);background:#ffd16a}
+.play-game:disabled{opacity:.7;cursor:wait}
+.welcome-loading{display:block;margin-top:12px;color:#aebdb6;font-size:10px;letter-spacing:.3px}
+.welcome-bottom{padding-top:16px;border-top:1px solid #ffffff25}
+.welcome-road{position:absolute;z-index:0;right:-4vw;top:10%;width:48vw;height:80%;opacity:.16;transform:rotate(-18deg);pointer-events:none}
+.welcome-road:before,.welcome-road:after{content:"";position:absolute;inset:0 auto 0 35%;width:34%;border-left:2px solid #dce5dc;border-right:2px solid #dce5dc;background:repeating-linear-gradient(180deg,transparent 0 42px,#f5b942 43px 58px,transparent 59px 100px)}
+.welcome-road:after{left:0;top:32%;width:100%;height:18%;inset:32% 0 auto;border:0;border-top:2px solid #dce5dc;border-bottom:2px solid #dce5dc;background:repeating-linear-gradient(90deg,transparent 0 42px,#f5b942 43px 58px,transparent 59px 100px)}
+@media(max-width:640px){.welcome-screen{padding-left:22px;padding-right:22px}.welcome-copy{width:100%;padding:20px 0 35px}.welcome-copy h1{font-size:clamp(70px,19vw,112px)}.welcome-copy p{max-width:290px;margin:20px 0 26px}.welcome-road{right:-32vw;width:90vw;opacity:.12}.welcome-location{font-size:8px;letter-spacing:1.2px}.welcome-bottom{font-size:7px;letter-spacing:1px;gap:12px}.welcome-logo{width:39px;height:39px}}
+@media(orientation:landscape) and (max-height:500px){.welcome-screen{padding-top:12px;padding-bottom:12px}.welcome-logo{width:32px;height:32px}.welcome-copy{padding:8px 0 12px}.welcome-copy h1{margin:13px 0 8px;font-size:clamp(54px,10vh,82px)}.welcome-copy p{margin:12px 0 14px;font-size:12px}.play-game{padding:10px 14px 10px 18px}.welcome-loading{margin-top:6px}.welcome-bottom{font-size:7px}}
