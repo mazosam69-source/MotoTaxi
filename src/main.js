@@ -42,8 +42,8 @@ function renderOutfitControls(){
   select.addEventListener('change',()=>{
    const option=select.selectedOptions[0],value=select.value;
    if(['shirt','pants','shoes'].includes(category))playerLook[category]=option.dataset.color;
-   else if(category==='helmet'){playerLook.helmetType=value==='modular'?'modular':value==='abierto'?'open':value==='none'?'none':'integral';playerLook.helmet=option.dataset.color;helmetStyle=playerLook.helmetType==='none'?'integral':playerLook.helmetType;helmetOn=playerLook.helmetType!=='none';}
-   else {playerLook[category]=value;if(category==='cap'){capStyle=value==='none'?'black':value;capOn=value!=='none';}if(category==='glasses'){glassesStyle=value==='none'?'black':value;glassesOn=value!=='none';}}
+   else if(category==='helmet'){playerLook.helmetType=value==='modular'?'modular':value==='abierto'?'open':value==='none'?'none':'integral';playerLook.helmet=option.dataset.color;helmetStyle=playerLook.helmetType==='none'?'integral':playerLook.helmetType;helmetOn=playerLook.helmetType!=='none';if(helmetOn){capOn=false;playerLook.cap='none';}}
+   else {playerLook[category]=value;if(category==='cap'){capStyle=value==='none'?'black':value;capOn=value!=='none';if(capOn){helmetOn=false;playerLook.helmetType='none';}}if(category==='glasses'){glassesStyle=value==='none'?'black':value;glassesOn=value!=='none';}}
    refreshPlayerAppearance();updatePlayerActionLabels();
   });
  }
