@@ -358,7 +358,7 @@ export function crearMotoJugador() {
 
 // Moto de respaldo con geometrías primitivas (si falla la carga de mallas).
 export function crearMotoCatalogo(modelo) {
-  const moto = crearMotoBasica(modelo);
+  const moto = modelo.id === 'fz' && piezasFz ? crearMotoJugador() : crearMotoBasica(modelo);
   moto.userData.clave = modelo.id;
   moto.userData.nombre = modelo.name;
   moto.name = 'MotoTaxi_' + modelo.id;
