@@ -15,6 +15,7 @@
 - **Idioma de la experiencia:** español colombiano.
 - **Ambientación inicial:** Puerto Boyacá, Boyacá, Colombia.
 - **Primer sector representado:** barrio Guayacanes.
+- **Sector representado actualmente (desde los commits `a76bc38` y `1b0d748`):** mapa real de Puerto Boyacá construido desde OpenStreetMap; el recorrido arranca en el puente de la Vía a Puerto Boyacá y abarca La Paz, Los Pinos, Villa Magdala, Doce de Octubre, Galán, Guayacanes, El Instituto, Asofamilias y sectores cercanos. Ver el registro de actualizaciones al final.
 - **Estado general:** prototipo jugable en desarrollo; no debe considerarse una versión terminada ni validada integralmente.
 
 ### 1.1 Idea central
@@ -193,6 +194,8 @@ El propietario aportó referencias visuales de Google Maps del sector Guayacanes
 ---
 
 ## 5. Estado técnico del prototipo en el último corte documentado
+
+> **Nota de actualización (29 de diciembre de 2026):** esta sección describe el corte anterior a los commits `a76bc38` (Actualizacion 5.0) y `1b0d748` (Actualizacion 6.0) y se conserva como historial. El estado vigente —mapa real OSM, vehículos de Bogotown, tráfico sobre grafo vial, brújula-mapa y misiones en barrios reales— está detallado en la entrada del registro de actualizaciones al final del documento y en el código de `src/`.
 
 **Fecha de corte:** 27 de diciembre de 2026.  
 **Rama:** `main`.  
@@ -426,6 +429,61 @@ Si no se pudo ejecutar una prueba, escribir literalmente "No probado" y explicar
 - **No realizado:** no se documenta una prueba interactiva integral en navegador ni en un celular/tablet físico para este corte.
 - **Limitaciones:** el mapa es aproximado; tráfico y semáforos son básicos; no hay persistencia, colisiones completas, audio del grito ni instalación PWA confirmada.
 - **Siguiente paso:** que el propietario y la siguiente IA ejecuten el juego y prioricen una prueba/estabilización integral de conducción, cámara y orientación de pantalla antes de sumar más funcionalidades.
+
+### 2026-12-27 / 2026-12-29 — Mapa real de Puerto Boyacá, vehículos de Bogotown y mundo vivo (Actualizacion 5.0 y 6.0)
+
+- **Objetivo solicitado:** «darle vida al mapa» de MotoTaxi; aplicar lo útil de la fuente de Bogotown (https://bogo.town/ y https://github.com/juliannunezbarrero/bogotown) en gráficos, modelos de vehículos y motos, transporte y tráfico; y rehacer el mapa de Puerto Boyacá con el trazado urbano real (a 2026) desde la entrada del puente, haciendo énfasis en los barrios La Paz, Los Pinos, Villa Magdala, Doce de Octubre y Galán, con fidelidad de mapa y barrios más que en detalle fino. Mantener funcionalidad, controles, español colombiano y accesibilidad móvil/tablet/escritorio; hacer commits y ampliar esta memoria sin borrar historial.
+- **Motivo / problema que resuelve:** el escenario anterior era una maqueta geométrica aproximada de Guayacanes con cuatro carros en rutas rectas, moto y edificios de primitivas, sin relación con el mapa real ni con el resto de la ciudad; el tráfico no seguía calles ni giros y no había referencia visual de ubicación.
+- **Archivos modificados / agregados:**
+  - `tools/build_map.py` (nuevo, solo Python estándar): descarga el extracto de OSM por API (o lee `--input`), proyecta a metros, exporta vías, áreas, aguas, edificios, barrios, POI, y genera casas, árboles de zonas verdes, árboles de borde en vías principales y árboles dispersos.
+  - `src/data/puerto-boyaca.js` (nuevo, generado, ~388 KB): `MAP_INFO`, `HOUSE_COLORS`, `ROOF_COLORS`, `ROADS` (334), `AREAS` (48), `WATERS`, `BUILDINGS` (20), `NEIGHBORHOODS` (23), `POIS` (22), `HOUSES` (4302), `TREES` (4543).
+  - `src/assets/bogotown/` (nuevo): `lejos.bin` (mallas lejanas comprimidas en gzip), `indice.json`, `fz_cerca.bin` (moto FZ cercana, gzip + APR1), `LICENSE.bogotown.txt`.
+  - `src/vehiculos.js` (nuevo): lector de mallas (descomprime gzip con `DecompressionStream`, porta el decodificador `geometria`, `abrirApretada`/APR1 y `devolverOrden` de Bogotown MIT), materiales compartidos, plantillas clonables de vehículos, moto del jugador `fz` con ruedas separadas que giran, motociclista procedural con casco y chaqueta amarilla, y respaldos procedurales (auto y moto básicos).
+  - `src/grafo.js` (nuevo): grafo vial dirigido desde `ROADS` (trunk, trunk_link, tertiary, residential, unclassified; respeta `oneway`), elección de salida con pesos por clase, misma vía y suavidad, reversa en callejones sin salida; utilidades `diferenciaRumbo` y `puntoEnPolilinea`.
+  - `src/mundo.js` (nuevo): cielo y nubes, suelo, áreas, río Magdalena y quebradas, vías con andenes y líneas, puente con barandas verticales, cruces peatonales, edificios OSM extruidos, casas y árboles instanciados (`InstancedMesh`), rótulos flotantes de barrios, calles (con nombres reales y «Vía a Puerto Boyacá») y POI, semáforos visuales en cruces reales, colisionador de casas/edificios, mapa base 2D de la brújula y puntos de misión sobre andenes reales (262).
+  - `src/trafico.js` (nuevo): 30 vehículos móviles (autos, motos, camionetas, buseta, bus intermunicipal, van) circulando por el grafo en carril derecho, con frenado en giros y ante el jugador, y 16 vehículos estacionados junto a bordillos.
+  - `src/main.js` (reescrito): carga asíncrona con pantallas de carga/error, física arcade ajustada, inicio en el puente, colisiones, cámara con acercamiento si hay construcción detrás, misiones sobre puntos reales con calle/barrio/distancia/tarifa, cobros (55 % completo, 27 % regateo, 18 % fuga y persecución), HUD con barrio actual, brújula-mapa circular giratoria con marcadores y norte, y gancho `window.__mototaxi` para pruebas.
+  - `index.html` y `src/styles.css`: título/descripción del mapa real, `#barrio-actual`, `canvas#minimap` con `.minimap-wrap`, enlace a Créditos, favicon embebido, corrección de texto mojibake, estilos de brújula y ajustes responsivos (móvil vertical y horizontal).
+  - `README.md` y `CREDITOS.md` (nuevo): documentación del mapa real, vehículos, misiones, estructura, créditos y licencias (OSM ODbL, Bogotown MIT y cada modelo de Sketchfab CC BY 4.0).
+- **Qué se implementó:**
+  - Mapa real de Puerto Boyacá desde OpenStreetMap (© colaboradores de OSM, ODbL 1.0), cuadro `-74.595,5.955,-74.555,5.990`, con proyección local: `x` este, `z` sur (norte en `z` negativo), escala ~1 u = 1 m.
+  - Inicio sobre el puente de la Vía a Puerto Boyacá en `(1290, 358)` con rumbo `-1.365` hacia el casco urbano; límites jugables `x∈[-290,1690]`, `z∈[-860,1020]`.
+  - Vías reales con andenes, señalización, cruces peatonales, barandas de puente y semáforos en cruces reales; parques (Los Enamorados, La Paz), río Magdalena, quebradas, campus del hospital, SENA, UPTC y colegio.
+  - 4302 casas y 4543 árboles en lotes/antejardines y bordes de vías, con colores variados; edificios OSM extruidos; rótulos de barrios, calles y sitios con distancia mínima/máxima de visibilidad para evitar textos gigantes u ocultarlos de lejos.
+  - Tráfico real por grafo vial: ~30 vehículos móviles y 16 estacionados con modelos reales de Bogotown; la moto del jugador es la Yamaha FZ 150 con modelo 3D real y ruedas animadas.
+  - Brújula-mapa circular (mapa base pre-renderizado a 1,25 px/m, zoom ~480 m de diámetro) que gira con el rumbo, con pin de recogida, rombo de destino, línea punteada y marcador de norte.
+  - Misiones con puntos sobre andenes de calles reales; texto con vía, barrio, distancia y tarifa; tarifas $3.000/$4.000/$5.000; se conservan las probabilidades de pago 55/27/18 y el cobro en memoria de la sesión.
+- **Decisiones técnicas:**
+  - No se ejecutó la herramienta de ingeniería inversa de `https://github.com/morluto/rea.git`: el clon local de REA no se pudo correr con el Node v24.20.0 del equipo (su `engines` exige `^22.23.4 || ^24.22.1 || >=26.12.1`) y no era necesario. Se usó directamente el código y los recursos publicados de Bogotown (MIT) y se acredita a los autores de cada modelo.
+  - Los binarios de Bogotown se consumen tal como se publican en el repositorio: `lejos.bin` viene comprimido en gzip y el navegador lo descomprime con `DecompressionStream('gzip')`; `fz_cerca.bin` es gzip + formato APR1 y se decodifica con la adaptación del decodificador de Bogotown (`src/vehiculos.js`).
+  - Convención de orientación compatible con la moto existente: frente local en `z` negativo; `x += sin(rumbo)*d`, `z -= cos(rumbo)*d`; `rotation.y = -rumbo`.
+  - Si fallan las mallas (red, archivo o decodificación), el juego no se rompe: usa moto y vehículos procedurales de respaldo.
+  - Semáforos y señales siguen siendo visuales: ni el tráfico ni el jugador obedecen luces; el tráfico solo reduce velocidad en giros y frena si el jugador está delante (no hay colisión entre vehículos).
+  - `PHYSICS` se ajustó a `{maxSpeed: 15.5, acceleration: 3.6, braking: 8, drag: 1.2, wheelbase: 2.15, maxSteer: 0.30, steerResponse: 5.5, lean: 0.19}` para recorrer el casco urbano real, más extenso que el barrio anterior.
+  - La cámara reduce su distancia si el punto de cámara cae dentro de una casa o edificio (sonda con el colisionador 2D); las etiquetas de barrio, calle y POI se ocultan si el jugador está demasiado cerca para evitar rótulos gigantes.
+  - Para el mapa base de la brújula se usó un canvas 2D pre-renderizado y se dibuja en el canvas `#minimap` cada cuadro; no se añadió dependencia nueva.
+  - El dinero sigue siendo solo de la sesión (sin persistencia).
+- **Pruebas realizadas:** (ejecutadas sobre el código de `a76bc38` y `1b0d748`, antes de los commits posteriores que llegaron a `origin/main`)
+  - `python tools/build_map.py --input <extracto local OSM>`: correcto; `src/data/puerto-boyaca.js` con 334 vías, 20 edificios, 4302 casas, 48 áreas, 23 barrios, 4543 árboles. El generador se corrigió para no dejar caché temporal dentro del repositorio (se eliminó `tools/.osm-cache.xml`).
+  - `node --check` sobre `src/main.js`, `src/mundo.js`, `src/trafico.js`, `src/vehiculos.js`, `src/grafo.js` y `src/data/puerto-boyaca.js`: sin errores de sintaxis.
+  - Servidor local `python -m http.server 8765 --bind 127.0.0.1` y Chrome headless (`C:\Program Files\Google\Chrome\Application\chrome.exe`) controlado por CDP con scripts temporales de prueba (no versionados), render por software SwiftShader.
+  - **Escritorio 1440×900:** carga completa en ~3,7 s; `modeloMoto: "fz"`; 29 vehículos de tráfico; 262 puntos de misión; 57 llamadas de dibujo, ~596 000 triángulos, 18–23 texturas; se recorrió el ciclo de misión (solicitud con texto «vía, barrio · a X m · tarifa», recogida, entrega y resultados de pago completos, regateo y fuga/persecución con alcance); capturas de puente, corredor, misión, La Paz/Los Pinos y calle urbana revisadas visualmente. Sin errores de consola; solo advertencias de rendimiento de SwiftShader (`GPU stall due to ReadPixels`). FPS de software ~0,7–1,4 (no representativo de GPU real).
+  - **Móvil vertical 390×844 (Dpr 2, puntero grueso):** carga correcta; controles táctiles visibles; botón ACELERAR responde a `pointerdown` mantenido y aumenta la velocidad; botón MOTO, MOTO pulsado con `Input.dispatchTouchEvent` real crea la misión; sin desbordamiento horizontal/vertical; misión (borde derecho 242 px) y brújula (izquierda 260 px) no se solapan; subtítulo de marca recortado con puntos suspensivos sin tapar las tarjetas.
+  - **Tablet horizontal 844×390 (Dpr 2, puntero grueso):** carga correcta; controles, misión, brújula y botón MOTO, MOTO bien ubicados; sin desbordamiento; el enlace Créditos se oculta en poca altura; solicitud de misión por toque real correcta.
+  - **Fallo encontrado y corregido durante las pruebas:** `setPointerCapture` lanzaba `NotFoundError` con eventos sintéticos sin puntero activo y bloqueaba el botón; se envolvió en `try/catch`. Se repitió la prueba táctil en móvil vertical y el botón respondió.
+  - **Limitación observada en una repetición móvil:** bajo SwiftShader el contexto WebGL se perdió (`CONTEXT_LOST_WEBGL`) en una ejecución y la vista 3D quedó en blanco; la ejecución anterior y las de escritorio/tablet renderizaron bien. No se reprodujo en hardware real ni se añadió recuperación propia ante pérdida de contexto.
+- **Resultado observado:** el juego carga el mapa real de Puerto Boyacá, muestra la moto FZ con motociclista, tráfico y vehículos estacionados con mallas reales, brújula-mapa giratoria, barrio actual, misiones con calles y barrios reales, y cobros; la interfaz se adapta a escritorio, móvil vertical y tablet horizontal en las pruebas de humo.
+- **Problemas que continúan:**
+  - Semáforos solo visuales; el tráfico no obedece luces ni se detiene ante otros vehículos; no hay colisiones físicas entre vehículos ni con el jugador más allá de la frenada preventiva.
+  - Sin persistencia de dinero, misión ni posición; sin audio del grito ni PWA.
+  - Casas y árboles son procedurales (solo 20 edificios reales de OSM en la zona); las casas no son catastralmente exactas.
+  - Posible solapamiento de rótulos de calles en cruces muy densos (se mitigó separando etiquetas cercanas, pero no se revisó visualmente cada cruce).
+  - Sin recuperación explícita ante pérdida de contexto WebGL; rendimiento en GPU reales y dispositivos físicos sin medir; dependencia de CDN de Three.js y de cargar los binarios de Bogotown desde el propio sitio.
+  - Las pruebas se hicieron con render por software y viewport emulado; no sustituyen pruebas en computador, celular y tablet físicos.
+- **Nota de integración (29 de diciembre de 2026):** al publicar este registro, `origin/main` ya tenía commits posteriores a `1b0d748` (`20944aa`…`d5454c3`): reversa al mantener el freno, menú de bienvenida, garaje con diez motocicletas, cámara orbital, personalización de ropa y accesorios del jugador, y acciones para bajar de la moto. Este registro se rebasó sobre `d5454c3` sin conflictos; esas funcionalidades no fueron revisadas ni probadas en este ciclo y merecen su propia entrada en el registro.
+- **Commit de GitHub:** `a76bc38` («Actualizacion 5.0»: README, index.html, src/main.js, src/styles.css) y `1b0d748` («Actualizacion 6.0»: CREDITOS.md, assets de Bogotown, datos del mapa, grafo, mundo, tráfico, vehículos y generador), ambos ya en `origin/main`; este registro y los ajustes de documentación quedan en el commit de documentación que sigue a `d5454c3`.
+- **Estado de la funcionalidad:** Implementado (mapa real, vehículos, tráfico, brújula y misiones sobre mapa real); Parcial en fidelidad de detalle urbano y en comportamiento de tráfico/semáforos; Validado solo con pruebas de humo en Chrome headless con render por software; Pendiente la validación en dispositivos físicos y de rendimiento real.
+- **Siguiente paso recomendado:** probar el juego en un computador con GPU real y en un celular/tablet físico (vertical y horizontal), medir rendimiento y sensación de conducción/cámara, y luego priorizar: (1) semáforos y colisiones básicas de tráfico, (2) recuperación ante pérdida de contexto WebGL, (3) más mobiliario/edificios reales y rótulos sin solapamiento, (4) guardado de progreso si el propietario lo autoriza.
 
 ---
 
